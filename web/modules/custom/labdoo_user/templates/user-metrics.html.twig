@@ -37,7 +37,7 @@
         {{ num_doojects }}
       </td>
       <td>
-        <a href="/content/dootronics-dashboard?u={{ user_id }}" target="_blank">{{ '[See all contributed dootronics]'|t }}</a>
+        <a href="{{ path('view.dootronics_dashboard.page_1', {}, {query: {u: user_id}}) }}" target="_blank">{{ '[See all contributed dootronics]'|t }}</a>
       </td>
     </tr>
     <tr>
@@ -48,7 +48,7 @@
         {{ num_dootrips }}
       </td>
       <td>
-        <a href="/content/dootrips-dashboard?u={{ user_id }}" target="_blank">{{ '[See all contributed dootrips]'|t }}</a>
+        <a href="{{ path('view.dootrips_dashboard.page_1', {}, {query: {u: user_id}}) }}" target="_blank">{{ '[See all contributed dootrips]'|t }}</a>
       </td>
     </tr>
     <tr>
@@ -59,7 +59,7 @@
         {{ num_edoovillages }}
       </td>
       <td>
-        <a href="/content/edoovillages-dashboard?u={{ user_id }}" target="_blank">{{ '[See all contributed edoovillages]'|t }}</a>
+        <a href="{{ path('view.edoovillages.page_1', {}, {query: {u: user_id}}) }}" target="_blank">{{ '[See all contributed edoovillages]'|t }}</a>
       </td>
     </tr>
     <tr>
@@ -70,7 +70,7 @@
         {{ num_hubs }}
       </td>
       <td>
-        <a href="/content/hubs-dashboard?u={{ user_id }}" target="_blank">{{ '[See all contributed hubs]'|t }}</a>
+        <a href="{{ path('view.hubs_dashboard.page_1', {}, {query: {u: user_id}}) }}" target="_blank">{{ '[See all contributed hubs]'|t }}</a>
       </td>
     </tr>
     <tr>
@@ -81,7 +81,7 @@
         {{ num_wikis }}
       </td>
       <td>
-        <a href="/wiki?u={{ user_id }}" target="_blank">{{ '[See all contributed wikis]'|t }}</a>
+        <a href="{{ path('view.wiki.page_1', {}, {query: {u: user_id}}) }}" target="_blank">{{ '[See all contributed wikis]'|t }}</a>
       </td>
     </tr>
   </table>

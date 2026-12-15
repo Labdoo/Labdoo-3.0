@@ -157,7 +157,7 @@ function labdoo_team_node_view(
       '#markup' => $link->toString(),
       '#weight' => 100,
       '#cache' => [
-        'contexts' => ['user', 'url.path'],
+        'contexts' => ['user', 'url.path', 'url.query_args'],
         'tags' => [
           sprintf('team:%d:%d', (int) $teamId, (int) \Drupal::currentUser()->id()),
           sprintf('node:%d', (int) $teamId),
@@ -422,5 +422,30 @@ function labdoo_team_user_insert(UserInterface $account) {
       '@user' => $account->getAccountName(),
       '@error' => $e->getMessage(),
     ]);
+  }
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for the team subscription login.
+ */
+function labdoo_team_form_user_login_form_alter(array &$form, FormStateInterface $form_state): void {
+  $team_id = \Drupal::request()->query->getInt('join_team');
+  if ($team_id > 0) {
+    $form_state->set('labdoo_join_team', $team_id);
+    $form['#submit'][] = 'labdoo_team_login_redirect';
+  }
+}
+
+/**
+ * Resumes the requested subscription after a successful sign-in.
+ */
+function labdoo_team_login_redirect(array &$form, FormStateInterface $form_state): void {
+  $team_id = $form_state->get('labdoo_join_team');
+  $account = \Drupal::currentUser();
+  if ($account->isAuthenticated() && $account->hasPermission('join team')) {
+    $team = \Drupal::entityTypeManager()->getStorage('node')->load($team_id);
+    if ($team instanceof NodeInterface && $team->bundle() === 'team' && $team->isPublished() && $team->access('view')) {
+      $form_state->setRedirect('labdoo_team.join', ['teamId' => $team_id]);
+    }
   }
 }

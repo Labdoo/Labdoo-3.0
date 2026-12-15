@@ -12,6 +12,7 @@ use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\labdoo_common\Event\InvalidateCacheTagsEvent;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -87,6 +88,9 @@ class MembershipManager {
   public function join(int $teamId): void {
     $userId = $this->currentUser->id();
     $team = $this->load($teamId);
+    if ($this->checkUserMembership($teamId)) {
+      return;
+    }
     $team->get('field_team_members')->appendItem($userId);
     $team->save();
 
@@ -194,7 +198,7 @@ class MembershipManager {
     return $this->buildLink(
       $teamId,
       'labdoo_team.join',
-      'Subscribe to team',
+      $this->t('Subscribe to team'),
       $attributes
     );
   }
@@ -214,7 +218,7 @@ class MembershipManager {
     return $this->buildLink(
       $teamId,
       'labdoo_team.leave',
-      'Leave the team',
+      $this->t('Leave the team'),
       $attributes
     );
   }
@@ -254,7 +258,7 @@ class MembershipManager {
    *   The ID of the team entity used in the route.
    * @param string $route
    *   The name of the route for the link.
-   * @param string $label
+   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $label
    *   The text to display for the link.
    * @param array $attributes
    *   Additional attributes for the link (optional).
@@ -265,7 +269,7 @@ class MembershipManager {
   protected function buildLink(
     int $teamId,
     string $route,
-    string $label,
+    TranslatableMarkup $label,
     array $attributes = [],
   ): Link {
     $url = Url::fromRoute(
@@ -276,6 +280,12 @@ class MembershipManager {
       ],
       ]
     );
+
+    if ($this->currentUser->isAnonymous() && $route === 'labdoo_team.join') {
+      $url = Url::fromRoute('user.login', [], [
+        'query' => ['join_team' => $teamId],
+      ]);
+    }
 
     if (!empty($attributes)) {
       $existingOptions = $url->getOptions();

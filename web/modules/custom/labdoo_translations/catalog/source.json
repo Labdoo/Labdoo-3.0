@@ -22,6 +22,66 @@
     "tr"
   ],
   "strings": {
+    "55a8e8cfebf05777515602f9c84121466d6bcc39005deefef47b118b82eb3ee4": {
+      "source": "Laptop manager",
+      "context": ""
+    },
+    "673ac92f89911dd0ff7785fad6395a7cf2f40c79f6a11a41f791b577bb943ad8": {
+      "source": "Manage dootronics and keep their records up to date.",
+      "context": ""
+    },
+    "3f42464ec24482ab0f7275b061b5b99a750e54294f927bedb5291e0942744ba2": {
+      "source": "Bulk dootronic update",
+      "context": ""
+    },
+    "a96e484ec4c5ea97e4ebe9730212028f5ff4cc00d7454a23e3a95d59a20c7876": {
+      "source": "My contributions",
+      "context": ""
+    },
+    "b28355aea539c2c5c2ef9aa8c4d172ec69dcd0792a81b7b95e873f8592310829": {
+      "source": "My carbon footprint savings**",
+      "context": ""
+    },
+    "548ed12f83fadcc280a53bfe686b0945f1cef05ae863b326842cbb661332c6cc": {
+      "source": "Subscribe to team",
+      "context": ""
+    },
+    "89fa161e5c221cc8abc81b9d4ff509aa9a96e5ed41d9239369e8c907d11ec24a": {
+      "source": "Leave the team",
+      "context": ""
+    },
+    "f7174126796533a82795d6bee43d134bb95e900375dfee63c0207ce9cf09097e": {
+      "source": "Table of contents",
+      "context": ""
+    },
+    "d5d462463a2ee8964171bbe2e60bbc6790126ea88d451919263e7ea8fb89fed7": {
+      "source": "@count year\u0003@count years",
+      "context": ""
+    },
+    "dee8791d0fa3e30d2f62bd3b773fa59a2762c07760ffa24850e755d564428924": {
+      "source": "@count month\u0003@count months",
+      "context": ""
+    },
+    "e6fd1427c9c7f3aa4156d61d08bdcf8f77662d469f44a88f570808312eaed450": {
+      "source": "@count week\u0003@count weeks",
+      "context": ""
+    },
+    "c234cae045edd46dbc3f94a9820f1342a66407da87089a1ca598405e69eb7627": {
+      "source": "@count day\u0003@count days",
+      "context": ""
+    },
+    "05e0476da5e4c947c566b5429e16471fbeef7024303c96b3a52f8c47feddcb91": {
+      "source": "@count hour\u0003@count hours",
+      "context": ""
+    },
+    "0d63abbe0868a103020f3956e7fcdb9085fefed3eb16d0161302bd6019a33fdf": {
+      "source": "@count minute\u0003@count minutes",
+      "context": ""
+    },
+    "6d5c5635a34d36d362ae39d3b0b20c81a3523433d98bb83720e7c64c435b80d7": {
+      "source": "@count second\u0003@count seconds",
+      "context": ""
+    },
     "0001efe541fe5a0d6196e1752f22025dd4b1d8887891f06844dfc493d8fdc046": {
       "source": "My teams",
       "context": "",

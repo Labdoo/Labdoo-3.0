@@ -97,7 +97,7 @@ class TeamActionsBlock extends BlockBase implements ContainerFactoryPluginInterf
   public function getCacheContexts(): array {
     return Cache::mergeContexts(
       parent::getCacheContexts(),
-      ['route', 'session', 'user.permissions']
+      ['route', 'session', 'user.permissions', 'url.query_args']
     );
   }
 

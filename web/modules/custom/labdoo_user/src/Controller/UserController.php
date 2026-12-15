@@ -267,6 +267,10 @@ class UserController extends ControllerBase {
         'name' => 'Administrator',
         'description' => $this->t('All access rights.'),
       ],
+      'laptop_manager' => [
+        'name' => $this->t('Laptop manager'),
+        'description' => $this->t('Manage dootronics and keep their records up to date.'),
+      ],
       'newsletter_manager' => [
         'name' => 'Newsletter manager',
         'description' => $this->t('Manage, create and publish newsletters to help bring awareness about your Labdoo activities.'),

@@ -85,7 +85,7 @@ class MembershipController extends ControllerBase {
     }
 
     return new RedirectResponse(
-      Url::fromRoute('view.teams.page_1')->toString()
+      Url::fromRoute('view.team_wall.page_1', ['arg_0' => $teamId])->toString()
     );
   }
 
