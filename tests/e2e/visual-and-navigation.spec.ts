@@ -3,7 +3,8 @@ import { test, expect, fixtures, goto, covers } from './helpers';
 test('wiki paragraphs and headings use the Labdoo Next text palette @responsive', covers('wiki-text-color'), async ({ page }, info) => {
   await goto(page, fixtures(info).wiki.Book.path, info);
   const body = page.locator('.field--name-body').first();
-  await expect(body.locator('p').first()).toHaveCSS('color', 'rgb(32, 51, 44)');
+  const learning = await page.locator('body').getAttribute('data-ldn-palette') === 'learning';
+  await expect(body.locator('p').first()).toHaveCSS('color', learning ? 'rgb(32, 33, 36)' : 'rgb(32, 51, 44)');
   await expect(body.locator('h2').first()).toHaveCSS('color', 'rgb(0, 0, 0)');
 });
 
@@ -25,12 +26,11 @@ test('wiki text and alert links are underlined @responsive', covers('wiki-link-d
     .toHaveCSS('text-decoration-line', 'underline');
 });
 
-test('wiki line length is bounded and stays inside the viewport @responsive', covers('wiki-reading-width'), async ({ page }, info) => {
+test('wiki text fills its panel and stays inside the viewport @responsive', covers('wiki-reading-width'), async ({ page }, info) => {
   await goto(page, fixtures(info).wiki.Book.path, info);
   const body = page.locator('.field--name-body').first();
-  const measurements = await body.evaluate(el => ({ width: el.getBoundingClientRect().width, right: el.getBoundingClientRect().right, max: getComputedStyle(el).maxWidth, viewport: innerWidth }));
-  expect(measurements.max).not.toBe('none');
-  expect(measurements.width).toBeLessThanOrEqual(800);
+  const measurements = await body.evaluate(el => ({ width: el.getBoundingClientRect().width, right: el.getBoundingClientRect().right, panel: el.parentElement!.clientWidth - parseFloat(getComputedStyle(el.parentElement!).paddingInlineStart) - parseFloat(getComputedStyle(el.parentElement!).paddingInlineEnd), viewport: innerWidth }));
+  expect(Math.abs(measurements.width - measurements.panel)).toBeLessThan(2);
   expect(measurements.right).toBeLessThanOrEqual(measurements.viewport + 1);
 });
 
@@ -177,7 +177,8 @@ test.describe('administrator views and forms', () => {
   });
   test('team post title uses the Labdoo Next text palette @responsive', covers('team-title-color'), async ({ page }, info) => {
     await goto(page, fixtures(info).nodes['Team Post'].path, info);
-    await expect(page.getByRole('heading', { level: 1 }).first()).toHaveCSS('color', 'rgb(32, 51, 44)');
+    const learning = await page.locator('body').getAttribute('data-ldn-palette') === 'learning';
+    await expect(page.getByRole('heading', { level: 1 }).first()).toHaveCSS('color', learning ? 'rgb(197, 34, 31)' : 'rgb(32, 51, 44)');
   });
   test('team About action uses the canonical friendly URL', covers('team-nice-urls'), async ({ page }, info) => {
     const team = fixtures(info).nodes.Team;

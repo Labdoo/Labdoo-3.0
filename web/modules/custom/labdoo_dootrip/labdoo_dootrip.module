@@ -24,6 +24,30 @@ use Drupal\views\Plugin\views\query\QueryPluginBase;
 use Drupal\views\ViewExecutable;
 
 /**
+ * Implements hook_node_view_alter().
+ */
+function labdoo_dootrip_node_view_alter(array &$build, NodeInterface $node): void {
+  if ($node->bundle() === 'dootrip' && $build['#view_mode'] === 'full') {
+    // Match the V2 order, including optional fields and legacy displays.
+    $order = [
+      'field_origin_of_the_trip', 'field_departure_date',
+      'field_destination_of_the_trip', 'field_arrival_date',
+      'field_dootripper_s', 'field_hub', 'field_additional_traveler_s_info',
+      'field_status_dootrip', 'field_dootrip_capacity',
+      'field_number_of_doojects_assigne', 'field_laptops',
+      'field_dootrip_weight', 'field_distance_dootrip', 'field_co2_savings_dootrip',
+      'field_preferred_edoovillages', 'field_edoovillages_assigned', 'field_comments',
+      'field_dootronics_delivered',
+    ];
+    foreach ($order as $weight => $field) {
+      if (isset($build[$field])) {
+        $build[$field]['#weight'] = $weight;
+      }
+    }
+  }
+}
+
+/**
  * Implements hook_node_view().
  */
 function labdoo_dootrip_node_view(array &$build, EntityInterface $node, EntityViewDisplayInterface $display): void {

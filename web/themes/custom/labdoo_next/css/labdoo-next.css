@@ -46,6 +46,26 @@ body.labdoo-next {
   width: min(1440px, calc(100% - 80px));
   margin-inline: auto;
 }
+/* Let the quote scroll with the page while keeping the menu available. */
+@media screen {
+  .ldn-js .labdoo-next .ldn-header {
+    display: contents;
+  }
+  .ldn-js .labdoo-next .ldn-header__inner {
+    position: sticky;
+    top: var(--ldn-toolbar-height, 0px);
+    z-index: 1200;
+    background: var(--ldn-canvas);
+    box-shadow: 0 1px 0 var(--ldn-line);
+  }
+  .ldn-js .labdoo-next .ldn-header__inner:has(.ldn-navigation.is-open) {
+    max-height: calc(100dvh - var(--ldn-toolbar-height, 0px));
+    overflow-y: auto;
+  }
+  html.ldn-js:has(.ldn-header) {
+    scroll-padding-top: calc(96px + var(--ldn-toolbar-height, 0px));
+  }
+}
 .labdoo-next .ldn-header {
   background: var(--ldn-canvas) !important;
   border-bottom: 1px solid var(--ldn-line);
@@ -510,6 +530,17 @@ body.labdoo-next {
   max-width: 100%;
   min-width: 0;
 }
+.labdoo-next .ldn-sidebar .mini-wiki-navigation ul {
+  padding-inline-start: 0;
+  list-style: none;
+}
+.labdoo-next .ldn-sidebar .mini-wiki-navigation ul ul {
+  padding-inline-start: 1rem;
+}
+.labdoo-next .ldn-sidebar .mini-wiki-navigation [aria-current="page"] {
+  font-weight: 700;
+  text-decoration: underline;
+}
 .labdoo-next .ldn-sidebar .mini-wiki-navigation a {
   display: block;
   overflow-wrap: anywhere;
@@ -591,7 +622,7 @@ body.labdoo-next {
   line-height: 1.85;
 }
 .labdoo-next.path-wiki-page .field--name-body {
-  max-width: 72ch;
+  max-width: 100%;
 }
 .labdoo-next .ldn-main a:not(.button) {
   color: var(--ldn-green);
@@ -830,6 +861,32 @@ body.labdoo-next {
 .labdoo-next .ldn-header .ldn-menu-toggle {
   background: var(--ldn-paper) !important;
   color: var(--ldn-green) !important;
+}
+/* Inline field floats otherwise shrink to the map's empty initial content. */
+.labdoo-next .node__content .labdoo-map-container.field--label-inline > :is(.field__items, .field__item) {
+  float: none;
+  clear: both;
+  width: 100%;
+  padding-inline: 0;
+}
+.labdoo-next .ldn-site .contact-form input[type="checkbox"][name="copy"] {
+  appearance: auto !important;
+  accent-color: var(--ldn-green);
+  width: 1.25rem !important;
+  height: 1.25rem !important;
+  vertical-align: middle;
+}
+.labdoo-next .contact-form input[name="copy"]::before,
+.labdoo-next .contact-form input[name="copy"]::after {
+  content: none;
+}
+.labdoo-next .messages-list .messages:not(.visually-hidden):has(.button--dismiss) {
+  padding-inline-end: 4.5rem;
+  overflow-wrap: anywhere;
+}
+.labdoo-next .messages-list .messages.visually-hidden {
+  padding: 0 !important;
+  border: 0 !important;
 }
 .labdoo-next .messages {
   border-radius: 8px;

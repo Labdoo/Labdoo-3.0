@@ -2,6 +2,7 @@
 
 namespace Drupal\mini_wiki\Service;
 
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\ContentEntityInterface;
@@ -114,6 +115,72 @@ class MiniWikiTreeManager {
     }
 
     return $links;
+  }
+
+  /**
+   * Builds a readable book hierarchy with one query per level.
+   */
+  public function getContents(ContentEntityInterface $current, CacheableMetadata $cache): array {
+    $langcode = $this->languageManager->getCurrentLanguage()->getId();
+    $storage = $this->entityTypeManager->getStorage('mini_wiki_page');
+    $cache->addCacheTags($storage->getEntityType()->getListCacheTags());
+    $cache->addCacheContexts(['languages:language_interface']);
+    $root = $current;
+    $seen = [];
+    while ($parent = $root->get('parent')->entity) {
+      $seen[$root->id()] = TRUE;
+      if (isset($seen[$parent->id()])) {
+        break;
+      }
+      $cache->addCacheableDependency($parent);
+      if (!$parent->hasTranslation($langcode)) {
+        break;
+      }
+      $parent = $parent->getTranslation($langcode);
+      $access = $parent->access('view', $this->currentAccount, TRUE);
+      $cache->addCacheableDependency($access);
+      if (!$access->isAllowed()) {
+        break;
+      }
+      $root = $parent;
+    }
+
+    $cache->addCacheableDependency($root);
+    $pages = [$root->id() => $root];
+    $children = [];
+    $level = [$root->id()];
+    while ($level) {
+      $ids = $storage->getQuery()->accessCheck(TRUE)
+        ->condition('langcode', $langcode)
+        ->condition('parent', $level, 'IN', $langcode)
+        ->sort('weight', 'ASC', $langcode)
+        ->sort('label', 'ASC', $langcode)
+        ->sort('id')->execute();
+      $level = [];
+      foreach ($storage->loadMultiple($ids) as $id => $page) {
+        if (!$page instanceof MiniWikiPageInterface || isset($pages[$id]) || !$page->hasTranslation($langcode)) {
+          continue;
+        }
+        $page = $page->getTranslation($langcode);
+        $access = $page->access('view', $this->currentAccount, TRUE);
+        $cache->addCacheableDependency($page)->addCacheableDependency($access);
+        if ($access->isAllowed()) {
+          $pages[$id] = $page;
+          $children[$page->get('parent')->target_id][] = $id;
+          $level[] = $id;
+        }
+      }
+    }
+
+    $entry = static function ($id) use (&$entry, $pages, $children, $current): array {
+      return [
+        'url' => $pages[$id]->toUrl(),
+        'title' => $pages[$id]->label(),
+        'current' => (int) $id === (int) $current->id(),
+        'children' => array_map($entry, $children[$id] ?? []),
+      ];
+    };
+    return [$entry($root->id())];
   }
 
   /**

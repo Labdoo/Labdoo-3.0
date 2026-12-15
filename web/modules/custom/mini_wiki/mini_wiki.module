@@ -35,8 +35,7 @@ function mini_wiki_theme(): array {
     'mini_wiki_navigation_block' => [
       'variables' => [
         'entity_id' => '',
-        'parent_link' => '',
-        'children_links' => '',
+        'contents' => [],
         'add_subpage' => NULL,
       ],
       'template' => 'block--wiki-navigation-block',

@@ -93,8 +93,8 @@ class MiniWikiNavigationBlock extends BlockBase implements ContainerFactoryPlugi
       ),
     ];
 
-    $parentLinks = $this->wikiTreeManager->getParentEntityUrl($entity);
-    $childrenLinks = $this->wikiTreeManager->getChildrenEntitiesUrls($entity->id());
+    $cache = new CacheableMetadata();
+    $contents = $this->wikiTreeManager->getContents($entity, $cache);
 
     $access = $this->entityTypeManager
       ->getAccessControlHandler('mini_wiki_page')
@@ -110,8 +110,7 @@ class MiniWikiNavigationBlock extends BlockBase implements ContainerFactoryPlugi
     $build = [
       '#theme' => 'mini_wiki_navigation_block',
       '#entity_id' => $entity->id(),
-      '#parent_link' => $parentLinks,
-      '#children_links' => $childrenLinks,
+      '#contents' => $contents,
       '#add_subpage' => $add_subpage,
       '#cache' => [
         'max-age' => Cache::PERMANENT,
@@ -123,6 +122,7 @@ class MiniWikiNavigationBlock extends BlockBase implements ContainerFactoryPlugi
       ],
     ];
     CacheableMetadata::createFromRenderArray($build)
+      ->merge($cache)
       ->merge(CacheableMetadata::createFromObject($access))
       ->applyTo($build);
     return $build;

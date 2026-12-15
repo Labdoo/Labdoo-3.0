@@ -389,8 +389,8 @@ class CommonRepository {
    *   The previous entity ID.
    */
   public function getPreviousEntity(int $entityId, string $type): int {
-    if ($type === 'edoovillage') {
-      return $this->getEdoovillageNeighbor($entityId, -1);
+    if (in_array($type, ['edoovillage', 'dootrip'], TRUE)) {
+      return $this->getNumberedNeighbor($type, $entityId, -1);
     }
     $query = $this->database->select('node_field_data', 'n');
     $query->join('node', 'base', 'n.nid = base.nid');
@@ -433,8 +433,8 @@ class CommonRepository {
    *   The next entity ID.
    */
   public function getNextEntity(int $entityId, string $type): int {
-    if ($type === 'edoovillage') {
-      return $this->getEdoovillageNeighbor($entityId, 1);
+    if (in_array($type, ['edoovillage', 'dootrip'], TRUE)) {
+      return $this->getNumberedNeighbor($type, $entityId, 1);
     }
     $query = $this->database->select('node_field_data', 'n');
     $query->join('node', 'base', 'n.nid = base.nid');
@@ -497,10 +497,10 @@ class CommonRepository {
   }
 
   /**
-   * Navigates schools by public number, including unnumbered legacy names.
+   * Navigates trips and schools by public number, including legacy names.
    */
-  private function getEdoovillageNeighbor(int $nid, int $direction): int {
-    $cid = 'edoovillage_numeric_navigation';
+  private function getNumberedNeighbor(string $type, int $nid, int $direction): int {
+    $cid = $type . '_numeric_navigation';
     $cached = $this->cacheBackend->get($cid);
     if ($cached) {
       $ordered = $cached->data;
@@ -509,7 +509,7 @@ class CommonRepository {
       $query = $this->database->select('node_field_data', 'n');
       $query->innerJoin('node', 'base', 'base.nid = n.nid');
       $rows = $query->fields('n', ['nid', 'title'])
-        ->condition('n.type', 'edoovillage')
+        ->condition('n.type', $type)
         ->condition('n.status', 1)
         ->condition('n.default_langcode', 1)
         ->orderBy('n.nid')->execute()->fetchAll();
@@ -518,13 +518,13 @@ class CommonRepository {
       foreach ($rows as $row) {
         // The first legacy schools predate numbered titles. Preserve their
         // established order, then use the explicit public number when present.
-        $number = preg_match('/^Edoovillage\s+#(\d+)/i', $row->title, $match)
+        $number = preg_match('/^' . $type . '\s+#(\d+)/i', $row->title, $match)
           ? (int) $match[1] : ++$legacyNumber;
         $ranked[] = ['nid' => (int) $row->nid, 'number' => $number];
       }
       usort($ranked, static fn(array $a, array $b): int => [$a['number'], $a['nid']] <=> [$b['number'], $b['nid']]);
       $ordered = array_column($ranked, 'nid');
-      $this->cacheBackend->set($cid, $ordered, CacheBackendInterface::CACHE_PERMANENT, ['node_list:edoovillage']);
+      $this->cacheBackend->set($cid, $ordered, CacheBackendInterface::CACHE_PERMANENT, ['node_list:' . $type]);
     }
     $index = array_search($nid, $ordered, TRUE);
     if ($index === FALSE) {

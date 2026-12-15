@@ -1,21 +1,20 @@
-<div class="mini-wiki-navigation block-actions-block-block">
-    <div class="views-exposed-form block-views">
-        <h3>{{ "Parent page"|t }}</h3>
-        <ul>
-            {% if parent_link is not empty %}
-                <li><a href="{{ parent_link.url }}">{{ parent_link.title }}</a></li>
-            {% else %}
-                <li><a href="/wiki">Wiki</a></li>
-            {% endif %}
-        </ul>
-        {% if children_links is not empty %}
-            <h3>{{ "Subpages"|t }}</h3>
-            <ul>
-                {% for child in children_links %}
-                    <li><a href="{{ child.url }}">{{ child.title }}</a></li>
-                {% endfor %}
-            </ul>
+{% macro chapters(items) %}
+  <ul>
+    {% for item in items %}
+      <li>
+        <a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.title }}</a>
+        {% if item.children %}
+          {{ _self.chapters(item.children) }}
         {% endif %}
-        <div>{{ add_subpage }}</div>
-    </div>
+      </li>
+    {% endfor %}
+  </ul>
+{% endmacro %}
+<div class="mini-wiki-navigation block-actions-block-block">
+  <div class="views-exposed-form block-views">
+    <h3>{{ 'Table of contents'|t }}</h3>
+    <a href="{{ path('view.wiki.page_1') }}">{{ 'Wiki'|t }}</a>
+    {{ _self.chapters(contents) }}
+    <div>{{ add_subpage }}</div>
+  </div>
 </div>

@@ -157,6 +157,7 @@ class DootripActionsBlock extends BlockBase implements ContainerFactoryPluginInt
     }
 
     $cacheTags = [
+      'node_list:dootrip',
       sprintf(
         'dootrip:%d:%d',
         $dootrip->id(),

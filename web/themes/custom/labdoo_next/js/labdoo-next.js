@@ -34,6 +34,22 @@
           mobile.addEventListener('change', placeUtilities);
           placeUtilities();
         }
+        const toolbar = document.querySelector('.labdoo-admin-toolbar');
+        if (toolbar) {
+          const updateOffset = () => {
+            document.documentElement.style.setProperty('--ldn-toolbar-height', toolbar.offsetHeight + 'px');
+          };
+          updateOffset();
+          new ResizeObserver(updateOffset).observe(toolbar);
+        }
+        const close = () => {
+          nav.querySelectorAll('details[open]').forEach(detail => { detail.open = false; });
+          nav.classList.remove('is-open');
+          toggle.setAttribute('aria-expanded', 'false');
+        };
+        document.addEventListener('click', (event) => {
+          if (!toggle.contains(event.target) && !nav.contains(event.target)) close();
+        }, true);
         toggle.addEventListener('click', () => {
           const open = toggle.getAttribute('aria-expanded') !== 'true';
           toggle.setAttribute('aria-expanded', String(open));
@@ -41,10 +57,9 @@
         });
         nav.addEventListener('keydown', (event) => {
           if (event.key === 'Escape') {
-            nav.querySelectorAll('details[open]').forEach(d => { d.open = false; });
-            nav.classList.remove('is-open');
-            toggle.setAttribute('aria-expanded', 'false');
-            toggle.focus();
+            const summary = nav.querySelector('details[open] > summary');
+            close();
+            (mobile.matches ? toggle : summary)?.focus();
           }
         });
       });
