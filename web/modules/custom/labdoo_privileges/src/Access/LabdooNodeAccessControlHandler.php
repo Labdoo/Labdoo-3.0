@@ -3,6 +3,7 @@
 namespace Drupal\labdoo_privileges\Access;
 
 use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\node\NodeInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -92,6 +93,9 @@ class LabdooNodeAccessControlHandler extends NodeAccessControlHandler {
         break;
 
       case 'delete':
+        if ($node->bundle() === 'dootronic' && $account->isAuthenticated() && $account->hasRole('laptop_manager')) {
+          return AccessResult::allowed()->addCacheContexts(['user.roles:laptop_manager']);
+        }
         // Allow deletion of own nodes for owners or additional editors.
         if ($hasAccess && !$this->isContributor($node, $account)) {
           return AccessResult::allowed();
@@ -104,7 +108,11 @@ class LabdooNodeAccessControlHandler extends NodeAccessControlHandler {
         break;
     }
 
-    return parent::checkAccess($node, $operation, $account);
+    $result = parent::checkAccess($node, $operation, $account);
+    if ($operation === 'delete' && $node->bundle() === 'dootronic' && $result instanceof RefinableCacheableDependencyInterface) {
+      $result->addCacheContexts(['user.roles:laptop_manager']);
+    }
+    return $result;
   }
 
   /**
