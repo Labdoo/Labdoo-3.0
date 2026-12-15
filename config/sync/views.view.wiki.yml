@@ -462,15 +462,15 @@ display:
       sorts: {  }
       arguments: {  }
       filters:
-        default_langcode:
-          id: default_langcode
+        status:
+          id: status
           table: mini_wiki_page_field_data
-          field: default_langcode
+          field: status
           relationship: none
           group_type: group
           admin_label: ''
           entity_type: mini_wiki_page
-          entity_field: default_langcode
+          entity_field: status
           plugin_id: boolean
           value: '1'
           group: 1
@@ -676,7 +676,7 @@ display:
     position: 1
     display_options:
       display_description: ''
-      rendering_language: '***LANGUAGE_language_interface***'
+      rendering_language: '***LANGUAGE_entity_translation***'
       exposed_block: true
       display_extenders: {  }
       path: wiki
@@ -786,8 +786,8 @@ display:
           alter:
             alter_text: false
             text: ''
-            make_link: true
-            path: 'wiki-page/{{ id }}'
+            make_link: false
+            path: ''
             absolute: false
             external: false
             replace_spaces: false
@@ -825,7 +825,7 @@ display:
           click_sort_column: value
           type: string
           settings:
-            link_to_entity: false
+            link_to_entity: true
           group_column: value
           group_columns: {  }
           group_rows: true
@@ -1174,6 +1174,21 @@ display:
           separator: ', '
           field_api_classes: false
       filters:
+        status:
+          id: status
+          table: mini_wiki_page_field_data
+          field: status
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: mini_wiki_page
+          entity_field: status
+          plugin_id: boolean
+          value: '1'
+          group: 1
+          exposed: false
+          expose:
+            operator: ''
         combine:
           id: combine
           table: views
@@ -1286,7 +1301,7 @@ display:
         filters: false
         filter_groups: false
       display_description: ''
-      rendering_language: '***LANGUAGE_language_interface***'
+      rendering_language: '***LANGUAGE_entity_translation***'
       exposed_block: true
       display_extenders: {  }
       path: wiki/search
