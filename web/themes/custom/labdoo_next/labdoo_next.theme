@@ -396,6 +396,10 @@ function labdoo_next_responsive_images(string $output): string {
       $image->setAttribute('loading', 'lazy');
     }
     $name = pathinfo($src, PATHINFO_FILENAME);
+    // Tagged devices and bulk updates use the same compact laptop artwork.
+    if ($name === 'laptop-simple') {
+      $name = 'laptop';
+    }
     if (!isset($originals[$name])) {
       continue;
     }

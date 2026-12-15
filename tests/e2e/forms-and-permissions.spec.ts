@@ -12,6 +12,7 @@ test('actual migration mapper persists all four address components and renders t
   const address = page.locator('.field--name-field-address');
   for (const key of ['locality', 'postal_code', 'address_line1']) await expect(address).toContainText(mapped.expected[key]);
   await expect(address).toContainText('Spain');
+  await expect(page.locator('.field--name-field-dootrips + .field--name-field-address + .field--name-field-locations')).toBeVisible();
 });
 
 test('anonymous reader can inspect dootrip revisions without edit actions', covers('dootrip-public-revisions'), async ({ page }, info) => {

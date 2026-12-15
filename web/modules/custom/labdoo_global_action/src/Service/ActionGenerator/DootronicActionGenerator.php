@@ -2,6 +2,7 @@
 
 namespace Drupal\labdoo_global_action\Service\ActionGenerator;
 
+use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\node\NodeInterface;
 
 /**
@@ -13,6 +14,18 @@ use Drupal\node\NodeInterface;
  * @link http://natiboo.es
  */
 class DootronicActionGenerator extends AbstractActionGenerator implements ActionGeneratorInterface {
+
+  /**
+   * The current route, when generating actions during web requests.
+   */
+  private ?RouteMatchInterface $routeMatch = NULL;
+
+  /**
+   * Supplies the route used to distinguish bulk imports from ordinary edits.
+   */
+  public function setRouteMatch(RouteMatchInterface $routeMatch): void {
+    $this->routeMatch = $routeMatch;
+  }
 
   /**
    * {@inheritDoc}
@@ -45,6 +58,22 @@ class DootronicActionGenerator extends AbstractActionGenerator implements Action
         $location
       );
 
+      return;
+    }
+
+    // Each successful bulk import needs one activity, even for metadata edits.
+    if ($this->routeMatch?->getRouteName() === 'labdoo_dootronics.update_dootronics') {
+      $this->tagGlobalAction(
+        $entity,
+        $globalAction,
+        $city,
+        $country,
+        $countryCode,
+        'was updated',
+        'laptop-simple.png',
+        20,
+        $location
+      );
       return;
     }
 
@@ -208,6 +237,13 @@ class DootronicActionGenerator extends AbstractActionGenerator implements Action
       $pictureWidth
     );
 
+    $actor = $entity->getOwnerId();
+    $created = $entity->getCreatedTime();
+    if ($this->routeMatch?->getRouteName() === 'labdoo_dootronics.update_dootronics') {
+      $actor = $entity->getRevisionUserId();
+      $created = $entity->getRevisionCreationTime();
+      $globalAction->setOwnerId($actor);
+    }
     $this->setGlobalAttributes(
       $globalAction,
       'Dooject',
@@ -215,11 +251,11 @@ class DootronicActionGenerator extends AbstractActionGenerator implements Action
       $body,
       $this->referenceNodeId($entity, 'field_edoovillage_destination'),
       $this->referenceNodeId($entity, $entity->hasField('field_hub_laptop') ? 'field_hub_laptop' : 'field_hub'),
-      $entity->getOwner()->id(),
+      $actor,
       $location,
       $city ?? '',
       $countryCode,
-      $entity->get('created')->value,
+      $created,
       $entity->get('changed')->value
     );
   }

@@ -15,11 +15,36 @@ declare(strict_types=1);
  */
 
 use Drupal\views\Plugin\views\query\Sql;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\node\NodeInterface;
 use Drupal\views\Plugin\views\query\QueryPluginBase;
 use Drupal\views\ViewExecutable;
+
+/**
+ * Implements hook_views_pre_view().
+ */
+function labdoo_edoovillage_views_pre_view(ViewExecutable $view, string $display_id, array &$args): void {
+  if ($view->id() !== 'dootronics_dashboard' || $display_id !== 'page_2') {
+    return;
+  }
+
+  $school = !empty($args[0]) && ctype_digit((string) $args[0])
+    ? \Drupal::entityTypeManager()->getStorage('node')->load($args[0])
+    : NULL;
+  $cache = CacheableMetadata::createFromRenderArray($view->element);
+  $cache->addCacheContexts(['user', 'url.path']);
+  if ($school) {
+    $cache->addCacheableDependency($school);
+  }
+  $cache->applyTo($view->element);
+  if (!$school || $school->bundle() !== 'edoovillage' || !\Drupal::currentUser()->isAuthenticated() || !$school->access('update')) {
+    $fields = $view->display_handler->getOption('fields');
+    unset($fields['views_bulk_operations_bulk_form']);
+    $view->display_handler->setOption('fields', $fields);
+  }
+}
 
 /**
  * Implements hook_theme().

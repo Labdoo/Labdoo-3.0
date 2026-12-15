@@ -24,11 +24,6 @@
             {% if unfollow_link is not empty %}
             <div class="action"><a href="{{ unfollow_link }}"><img class="icon" src="/themes/custom/labdoo/img/signal-off.png">{{ "Unfollow this dootronic"|t }}</a></div>
             {% endif %}
-            {% if pick_me_up_status == 1 %}
-                <div class="action">{% if pick_me_up_link is not empty %}<a href="{{ pick_me_up_link }}">{% endif %}<img class="icon" src="/themes/custom/labdoo/img/truck.png">{{ "Pick me up (activated)"|t }}{% if pick_me_up_link is not empty %}</a>{% endif %}</div>
-            {% else %}
-                <div class="action">{% if pick_me_up_link is not empty %}<a href="{{ pick_me_up_link }}">{% endif %}<img class="icon" src="/themes/custom/labdoo/img/truck-off.png">{{ "Pick me up (deactivated)"|t }}{% if pick_me_up_link is not empty %}</a>{% endif %}</div>
-            {% endif %}
             {% if next_link is not empty %}
             <div class="action"><a href="{{ next_link }}"><img class="icon" src="/themes/custom/labdoo/img/arrow-right.png">{{ "Next dootronic"|t }}</a></div>
             {% endif %}

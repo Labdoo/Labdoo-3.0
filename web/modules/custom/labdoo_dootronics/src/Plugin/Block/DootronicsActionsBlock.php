@@ -192,12 +192,6 @@ class DootronicsActionsBlock extends BlockBase implements ContainerFactoryPlugin
       );
     }
 
-    $pickMeUpStatus = (int) $dootronic->get('field_pick_me_up')->value;
-    $pickMeUpLink = $this->linkHelper->generatePickMeUpLink(
-      $dootronic,
-      $pickMeUpStatus ? 0 : 1
-    );
-
     $cacheTags = [
       sprintf(
         'dootronic:%d:%d',
@@ -210,6 +204,13 @@ class DootronicsActionsBlock extends BlockBase implements ContainerFactoryPlugin
       ),
     ];
 
+    // A deleted target must disappear even before queued work runs.
+    foreach ([$prevNodeId, $nextNodeId] as $neighbor) {
+      if ($neighbor > 0) {
+        $cacheTags[] = 'node:' . $neighbor;
+      }
+    }
+
     return [
       '#theme' => 'dootronics_actions_block_block',
       '#edit_link' => $editLink,
@@ -218,8 +219,6 @@ class DootronicsActionsBlock extends BlockBase implements ContainerFactoryPlugin
       '#print_labels_link' => $printLabelsLink,
       '#follow_link' => $followLink,
       '#unfollow_link' => $unfollowLink,
-      '#pick_me_up_status' => $pickMeUpStatus,
-      '#pick_me_up_link' => $pickMeUpLink,
       '#next_link' => $nextLink,
       '#previous_link' => $prevLink,
       '#cache' => [

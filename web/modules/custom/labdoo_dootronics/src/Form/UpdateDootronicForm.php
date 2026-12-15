@@ -176,6 +176,10 @@ class UpdateDootronicForm extends FormBase {
         $dootronicLabel,
         $form_state->getValue('edoovillage_only') ?? FALSE
       );
+      $dootronic->setNewRevision(TRUE);
+      $dootronic->setRevisionUserId($this->currentUser()->id());
+      $dootronic->setRevisionCreationTime($this->getRequest()->server->getInt('REQUEST_TIME'));
+      $dootronic->setRevisionLogMessage((string) $this->t('Bulk dootronic update'));
       if (!$this->dootronicRepository->saveEntity($dootronic)) {
         $this->messenger()->addError($this->t('Unable to save dootronic.'));
       }

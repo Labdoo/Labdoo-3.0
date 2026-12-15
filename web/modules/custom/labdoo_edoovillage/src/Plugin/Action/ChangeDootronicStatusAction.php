@@ -3,6 +3,8 @@
 namespace Drupal\labdoo_edoovillage\Plugin\Action;
 
 use Drupal\Core\Access\AccessResult;
+use Drupal\node\NodeInterface;
+use Drupal\views\ViewExecutable;
 use Drupal\Core\Action\ConfigurableActionBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
@@ -29,6 +31,20 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * @phpstan-consistent-constructor
  */
 class ChangeDootronicStatusAction extends ConfigurableActionBase implements ContainerFactoryPluginInterface {
+
+  /**
+   * School argument supplied by Views Bulk Operations, including batch runs.
+   */
+  private ?int $schoolId = NULL;
+
+  /**
+   * Binds status updates to the school in the related devices listing.
+   */
+  public function setView(ViewExecutable $view): void {
+    if ($view->id() === 'dootronics_dashboard' && $view->current_display === 'page_2') {
+      $this->schoolId = (int) ($view->args[0] ?? 0);
+    }
+  }
 
   /**
    * The permission checker service.
@@ -154,7 +170,19 @@ class ChangeDootronicStatusAction extends ConfigurableActionBase implements Cont
     $account = $account ?: $this->currentUser;
     $access = AccessResult::forbidden();
 
-    if ($object && $object->hasField('field_dootronic_status')) {
+    if ($this->schoolId !== NULL) {
+      $school = $object instanceof NodeInterface && $object->bundle() === 'dootronic'
+        ? $object->get('field_edoovillage_destination')->entity
+        : NULL;
+      if ($account->isAuthenticated() && $school instanceof NodeInterface && $school->bundle() === 'edoovillage' && (int) $school->id() === $this->schoolId) {
+        $permission = $school->access('update', $account, TRUE);
+        $access = AccessResult::allowedIf($permission->isAllowed())
+          ->addCacheableDependency($permission)
+          ->addCacheableDependency($school);
+      }
+      $access->cachePerUser()->addCacheableDependency($object);
+    }
+    elseif ($object && $object->hasField('field_dootronic_status')) {
       $access = AccessResult::allowedIf($this->permissionChecker->canChangeDootronicStatus($object, $account));
     }
 

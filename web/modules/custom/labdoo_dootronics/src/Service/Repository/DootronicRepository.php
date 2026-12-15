@@ -4,6 +4,7 @@ namespace Drupal\labdoo_dootronics\Service\Repository;
 
 use Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException;
 use Drupal\Component\Plugin\Exception\PluginNotFoundException;
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\node\NodeInterface;
@@ -160,6 +161,7 @@ class DootronicRepository implements DootronicRepositoryInterface {
       $result = $this->entityTypeManager
         ->getStorage('node')
         ->loadByProperties([
+          'type' => 'dootronic',
           'title' => $dootronicLabel,
         ]);
 
@@ -280,6 +282,10 @@ class DootronicRepository implements DootronicRepositoryInterface {
    * {@inheritDoc}
    */
   public function follow(NodeInterface $dootronic): bool {
+    if ($this->isCurrentUserFollowingDootronic($dootronic) !== FALSE) {
+      $this->clearCacheTag($dootronic);
+      return TRUE;
+    }
     $dootronic
       ->get('field_edoo_additional_followers')
       ->appendItem($this->currentUser->id());
@@ -311,9 +317,10 @@ class DootronicRepository implements DootronicRepositoryInterface {
    */
   public function unfollow(NodeInterface $dootronic): bool {
     $delta = $this->isCurrentUserFollowingDootronic($dootronic);
-    if ($delta !== FALSE) {
+    while ($delta !== FALSE) {
       $additionalFollowers = $dootronic->get('field_edoo_additional_followers');
       $additionalFollowers->removeItem($delta);
+      $delta = $this->isCurrentUserFollowingDootronic($dootronic);
     }
 
     try {
@@ -465,6 +472,10 @@ class DootronicRepository implements DootronicRepositoryInterface {
       'nid',
       'uuid',
       'vid',
+      'uid',
+      'created',
+      'changed',
+      'revision_timestamp',
       'revision_uid',
       'revision_log',
     ];
@@ -477,6 +488,8 @@ class DootronicRepository implements DootronicRepositoryInterface {
       $newDootronic->set($fieldName, $originalDootronic->get($fieldName)->getValue());
     }
 
+    $newDootronic->setOwnerId($this->currentUser->id());
+    $newDootronic->setRevisionUserId($this->currentUser->id());
     $newDootronic->set('title', '');
     $newDootronic->set('field_tagged', FALSE);
 
@@ -764,6 +777,10 @@ class DootronicRepository implements DootronicRepositoryInterface {
         $dootronic->id(),
         $this->currentUser->id()
       );
+    }
+    // Refresh the actor's block before the redirect, including repeated clicks.
+    if (!$forAllUsers) {
+      Cache::invalidateTags([$tag]);
     }
     $event = new InvalidateCacheTagsEvent();
     $event->setCacheTags([$tag]);

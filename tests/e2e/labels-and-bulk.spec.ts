@@ -1,4 +1,6 @@
-import { test, expect, fixtures, goto, covers } from './helpers';
+import { test, expect, fixtures, goto, covers, stateDir } from './helpers';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 test.describe('label printing', () => {
   test.use({ role: 'admin' });
@@ -57,5 +59,14 @@ test.describe('bulk dootronics', () => {
       await goto(page, `/en/laptop/${id}`, info);
       await expect(page.locator('.field--name-field-dootronic-status')).toContainText('S2');
     }
+    const result = execFileSync('python3', [
+      path.join(stateDir, '../tools/drush.py'), 'integration', 'php:script',
+      path.join(__dirname, 'support/bulk-history.php'),
+    ], { encoding: 'utf8', env: { ...process.env, LABDOO_BULK_IDS: ids.join(',') } });
+    const author = fixtures(info).accounts.admin.id;
+    expect(JSON.parse(result.split('HISTORY:')[1])).toEqual(ids.map(id => ({
+      authors: [author, author],
+      events: [`Laptop ${id} was tagged`, `Laptop ${id} was updated`],
+    })));
   });
 });

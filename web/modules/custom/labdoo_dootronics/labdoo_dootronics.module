@@ -20,6 +20,17 @@ use Drupal\node\NodeInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\views\Plugin\views\query\QueryPluginBase;
 use Drupal\views\ViewExecutable;
+use Drupal\Core\Cache\Cache;
+
+/**
+ * Implements hook_node_view_alter().
+ */
+function labdoo_dootronics_node_view_alter(array &$build, NodeInterface $node): void {
+  if ($node->bundle() === 'dootronic' && $build['#view_mode'] === 'full' && isset($build['field_address'], $build['field_locations'])) {
+    // Keep the address with the map even on sites with legacy field weights.
+    $build['field_address']['#weight'] = $build['field_locations']['#weight'] - 0.5;
+  }
+}
 
 /**
  * Implements hook_theme().
@@ -41,8 +52,6 @@ function labdoo_dootronics_theme() {
         'print_labels_link' => '',
         'follow_link' => '',
         'unfollow_link' => '',
-        'pick_me_up_status' => '',
-        'pick_me_up_link' => '',
         'next_link' => '',
         'previous_link' => '',
       ],
@@ -127,6 +136,15 @@ function labdoo_dootronics_entity_insert(EntityInterface $entity) {
 
   if ($entity instanceof NodeInterface && $entity->bundle() === 'dootronic') {
     labdoo_dootronics_enqueue_geocoding($entity);
+    // Existing neighbors cannot depend on a node that did not exist yet.
+    // Refresh only their links immediately for newly assigned public IDs.
+    if ($entity->isPublished() && !isset($entity->original_entity_id)) {
+      $repository = \Drupal::service('labdoo_dootronics.repository');
+      Cache::invalidateTags([
+        'dootronic:' . $repository->getPreviousDootronicByTitle($entity->label()),
+        'dootronic:' . $repository->getNextDootronicByTitle($entity->label()),
+      ]);
+    }
     labdoo_dootronics_invalidate_neighbors($entity);
   }
 }

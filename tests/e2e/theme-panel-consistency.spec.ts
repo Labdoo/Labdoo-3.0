@@ -42,13 +42,15 @@ test('chart and map restoration controls reserve space only while visible @respo
 for (const role of ['anonymous', 'superadmin'] as const) {
   test.describe(`device action typography as ${role}`, () => {
     test.use({ role });
-    test('pickup status matches adjacent actions without changing access @responsive', async ({ page }, info) => {
+    test('device actions stay aligned without the retired pickup control @responsive', async ({ page }, info) => {
       await goto(page, `/en/node/${fixtures(info).nodes['Laptop Main'].id}`, info);
       const panel = page.locator('#block-dootronics-actions');
       const pickup = panel.locator('.action').filter({ has: page.locator('img[src$="/truck-off.png"], img[src$="/truck.png"]') });
-      if (!await pickup.isVisible()) await panel.locator('.block-actions-toggle').click();
-      await expect(pickup).toBeVisible();
-      await expect(pickup.locator('a')).toHaveCount(role === 'anonymous' ? 0 : 1);
+      const toggle = panel.locator('.block-actions-toggle');
+      if (await toggle.isVisible() && !(await toggle.getAttribute('class'))?.includes('is-active')) await toggle.click();
+      await expect(pickup).toHaveCount(0);
+      await expect(panel).not.toContainText('Pick me up');
+      await expect(panel.locator('.actions > .action').first()).toBeVisible();
       const typography = await panel.locator('.actions > .action').evaluateAll(rows => rows.map(row => {
         const style = getComputedStyle(row.querySelector('a') || row);
         return { size: style.fontSize, family: style.fontFamily, lineHeight: style.lineHeight };
