@@ -8,6 +8,9 @@ $file = Settings::get('labdoo_e2e_state') . '/blocked-video-fixture.json';
 $storage = \Drupal::entityTypeManager()->getStorage('mini_wiki_page');
 if (getenv('LABDOO_PROGRAM_TEST_OP') === 'cleanup') {
   $fixture = json_decode(file_get_contents($file), TRUE);
+  foreach ($fixture['children'] ?? [] as $id) {
+    $storage->load($id)?->delete();
+  }
   $storage->load($fixture['id'])?->delete();
   if (!empty($fixture['created_media'])) {\Drupal::entityTypeManager()->getStorage('media')->load($fixture['created_media'])?->delete();}
   echo 'PROGRAM_JSON:' . json_encode(['cleaned' => TRUE]);
@@ -31,5 +34,21 @@ $wiki = $storage->create([
 ]);
 $wiki->save();
 $fixture = ['id' => (int) $wiki->id(), 'path' => $wiki->toUrl()->toString(), 'created_media' => $created_media ?? NULL];
+foreach ([
+  ['Basic video', 'basic_html', '<strong>Allowed text</strong> [video:https://youtu.be/h4UAOvLoAbc]', 1],
+  ['Markdown', 'markdown', '**Formatted chapter**', 1],
+  ['Private chapter', 'basic_html', 'Unpublished body', 0],
+] as [$label, $format, $body, $published]) {
+  $child = $storage->create([
+    'uid' => 1,
+    'label' => $label,
+    'status' => $published,
+    'parent' => $wiki->id(),
+    'langcode' => $wiki->language()->getId(),
+    'body' => ['value' => $body, 'format' => $format],
+  ]);
+  $child->save();
+  $fixture['children'][] = (int) $child->id();
+}
 file_put_contents($file, json_encode($fixture));
 echo 'PROGRAM_JSON:' . json_encode($fixture);

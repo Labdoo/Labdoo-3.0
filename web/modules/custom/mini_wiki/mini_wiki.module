@@ -14,6 +14,7 @@ declare(strict_types=1);
  * @link http://natiboo.es
  */
 
+use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Entity\RevisionableStorageInterface;
 use Drupal\mini_wiki\MiniWikiPageInterface;
 use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
@@ -29,6 +30,10 @@ use Drupal\user\UserInterface;
  */
 function mini_wiki_theme(): array {
   return [
+    'book_export_html__mini_wiki' => [
+      'base hook' => 'book_export_html',
+      'template' => 'book-export-html--mini-wiki',
+    ],
     'mini_wiki_page' => [
       'render element' => 'elements',
     ],
@@ -88,6 +93,15 @@ function template_preprocess_mini_wiki_page(array &$variables): void {
       ];
     }
   }
+  $navigation['print'] = [
+    '#type' => 'link',
+    '#title' => t('Printer-friendly version'),
+    '#access' => AccessResult::allowedIfHasPermission(\Drupal::currentUser(), 'access printer-friendly version'),
+    '#url' => Url::fromRoute('mini_wiki.book_export', [
+      'mini_wiki_page' => $entity->id(),
+    ], ['language' => $entity->language()]),
+    '#attributes' => ['class' => ['wiki-print-link']],
+  ];
   $variables['content']['wiki_navigation'] = $navigation;
 }
 

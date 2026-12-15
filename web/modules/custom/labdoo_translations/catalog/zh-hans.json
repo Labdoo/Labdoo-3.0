@@ -1,6 +1,7 @@
 {
   "language": "zh-hans",
   "translations": {
+    "a4e0e4193105996001d81c22a7342487599f6366029fcd17899eaa6fc08d4bd4": "打印版",
     "55a8e8cfebf05777515602f9c84121466d6bcc39005deefef47b118b82eb3ee4": "笔记本电脑管理员",
     "673ac92f89911dd0ff7785fad6395a7cf2f40c79f6a11a41f791b577bb943ad8": "管理 Dootronic 设备并及时更新其记录。",
     "3f42464ec24482ab0f7275b061b5b99a750e54294f927bedb5291e0942744ba2": "批量更新 Dootronic 设备",

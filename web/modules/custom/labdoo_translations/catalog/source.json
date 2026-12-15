@@ -22,6 +22,10 @@
     "tr"
   ],
   "strings": {
+    "a4e0e4193105996001d81c22a7342487599f6366029fcd17899eaa6fc08d4bd4": {
+      "source": "Printer-friendly version",
+      "context": ""
+    },
     "55a8e8cfebf05777515602f9c84121466d6bcc39005deefef47b118b82eb3ee4": {
       "source": "Laptop manager",
       "context": ""

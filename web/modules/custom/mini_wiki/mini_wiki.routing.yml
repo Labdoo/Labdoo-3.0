@@ -26,3 +26,16 @@ mini_wiki.root_redirect:
     _title: 'Wiki'
   requirements:
     _permission: 'view mini_wiki_page'
+
+mini_wiki.book_export:
+  path: '/wiki/book/export/html/{mini_wiki_page}'
+  defaults:
+    _controller: '\Drupal\mini_wiki\Controller\BookExportController::export'
+  requirements:
+    _entity_access: 'mini_wiki_page.view'
+    _access_node_book_print: 'TRUE'
+    mini_wiki_page: '\d+'
+  options:
+    parameters:
+      mini_wiki_page:
+        type: entity:mini_wiki_page

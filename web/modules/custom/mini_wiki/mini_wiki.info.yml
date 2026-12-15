@@ -6,3 +6,4 @@ configure: mini_wiki.settings_form
 package: Custom
 dependencies:
   - drupal:filter
+  - book:book

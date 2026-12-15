@@ -41,6 +41,16 @@ test('embedded Media and legacy videos use a large responsive player @responsive
       expect(Math.abs(box!.width / box!.height - 16 / 9)).toBeLessThan(0.03);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+    const print = page.locator('.wiki-print-link');
+    await expect(print).toHaveText('Printer-friendly version');
+    await print.click();
+    await expect(page.locator('article .labdoo-video-embed iframe')).toHaveCount(2);
+    await expect(page.locator('article .labdoo-video-embed iframe').first()).toHaveAttribute('src', 'https://www.youtube-nocookie.com/embed/h4UAOvLoAbc');
+    await expect(page.locator('article .media--type-remote-video iframe')).toHaveCount(1);
+    await expect(page.locator('body')).not.toContainText('[video:');
+    await expect(page.locator('article article strong')).toHaveText(['Allowed text', 'Formatted chapter']);
+    await expect(page.locator('body')).not.toContainText('Unpublished body');
+    expect((await goto(page, '/en/wiki/book/export/html/' + fixture.children[2], info)).status()).toBe(403);
   }
   finally {
     await video('cleanup');

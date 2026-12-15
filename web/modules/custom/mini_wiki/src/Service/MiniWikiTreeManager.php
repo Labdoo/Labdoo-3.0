@@ -120,7 +120,7 @@ class MiniWikiTreeManager {
   /**
    * Builds a readable book hierarchy with one query per level.
    */
-  public function getContents(ContentEntityInterface $current, CacheableMetadata $cache): array {
+  public function getContents(ContentEntityInterface $current, CacheableMetadata $cache, bool $print = FALSE): array {
     $langcode = $this->languageManager->getCurrentLanguage()->getId();
     $storage = $this->entityTypeManager->getStorage('mini_wiki_page');
     $cache->addCacheTags($storage->getEntityType()->getListCacheTags());
@@ -172,13 +172,21 @@ class MiniWikiTreeManager {
       }
     }
 
-    $entry = static function ($id) use (&$entry, $pages, $children, $current): array {
-      return [
+    $entry = static function ($id) use (&$entry, $pages, $children, $current, $print): array {
+      $item = [
         'url' => $pages[$id]->toUrl(),
         'title' => $pages[$id]->label(),
         'current' => (int) $id === (int) $current->id(),
         'children' => array_map($entry, $children[$id] ?? []),
       ];
+      if ($print) {
+        // Keep the normal field formatter, text filters and field access.
+        $item['body'] = $pages[$id]->get('body')->view([
+          'type' => 'text_default',
+          'label' => 'hidden',
+        ]);
+      }
+      return $item;
     };
     return [$entry($root->id())];
   }

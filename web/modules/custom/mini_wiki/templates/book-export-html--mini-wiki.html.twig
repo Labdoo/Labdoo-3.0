@@ -1,0 +1,30 @@
+{# Book's chapter template accepts rendered fields independently of node storage. #}
+{% macro chapters(items) %}
+  {% for item in items %}
+    {% include '@book/book-node-export-html.html.twig' with {
+      title: item.title,
+      content: item.body,
+      children: _self.chapters(item.children)
+    } only %}
+  {% endfor %}
+{% endmacro %}
+<!DOCTYPE html>
+<html{{ html_attributes }}>
+  <head>
+    <meta charset="utf-8">
+    <meta name="robots" content="noindex">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ title }}</title>
+    <link rel="icon" href="{{ base_url }}/themes/custom/labdoo/img/favicon.png" type="image/png">
+    <link rel="stylesheet" href="{{ base_url }}/core/misc/print.css">
+    <style>
+      body { max-width: 76ch; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; overflow-wrap: anywhere; }
+      img, iframe, video, table { max-width: 100%; }
+      img { height: auto; }
+      .labdoo-video-embed iframe { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+      h1, h2, h3 { break-after: avoid; }
+      @media print { body { margin: 0; padding: 0; max-width: none; } }
+    </style>
+  </head>
+  <body>{{ _self.chapters(contents) }}</body>
+</html>
