@@ -93,7 +93,26 @@ function labdoo_hub_preprocess_node(&$variables) {
     return;
   }
 
-  $variables['branches'] = _labdoo_hub_get_branches_list($entity->id());
+  $branches = _labdoo_hub_get_branches_list($entity->id());
+  $codes = [];
+  foreach ($branches as $branch) {
+    $code = $branch->hasField('field_address') ? trim((string) $branch->get('field_address')->postal_code) : '';
+    // Migrated German branches often carry their ZIP only in the title.
+    if ($code === '' && preg_match('/\b[0-9]{5}\b/', $branch->label(), $match)) {
+      $code = $match[0];
+    }
+    $codes[$branch->id()] = $code;
+  }
+  usort($branches, static function (NodeInterface $a, NodeInterface $b) use ($codes): int {
+    $left = $codes[$a->id()];
+    $right = $codes[$b->id()];
+    return (($left === '') <=> ($right === ''))
+      ?: strcasecmp($left, $right)
+      ?: strnatcasecmp($a->label(), $b->label())
+      ?: ($a->id() <=> $b->id());
+  });
+  $variables['branches'] = $branches;
+  $variables['#cache']['tags'][] = 'node_list:hub';
 }
 
 /**
