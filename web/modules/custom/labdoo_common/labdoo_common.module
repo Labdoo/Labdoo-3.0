@@ -27,6 +27,25 @@ use Drupal\Core\Block\BlockPluginInterface;
 use Drupal\file\FileInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Site\Settings;
+use Drupal\Core\Url;
+
+/**
+ * Implements hook_preprocess_menu().
+ */
+function labdoo_common_preprocess_menu(array &$variables): void {
+  if ($variables['menu_name'] !== 'footer-right') {
+    return;
+  }
+  foreach ($variables['items'] as &$item) {
+    $url = $item['url'];
+    if ($url->isRouted() && $url->getRouteName() === 'contact.site_page' && empty($url->getRouteParameters()['contact_form'])) {
+      $item['url'] = Url::fromRoute('entity.webform.canonical', ['webform' => 'contact_labdoo'], $url->getOptions());
+    }
+    elseif ($url->isExternal() && $url->getUri() === 'http://creativecommons.org/licenses/by-sa/3.0/') {
+      $item['url'] = Url::fromUri('https://creativecommons.org/licenses/by-sa/3.0/', $url->getOptions());
+    }
+  }
+}
 
 /**
  * Implements hook_webform_element_alter().
