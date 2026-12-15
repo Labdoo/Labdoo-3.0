@@ -329,3 +329,34 @@ function _labdoo_hub_get_hub_locations(NodeInterface $hub): array {
 
   return $locations;
 }
+
+/**
+ * Implements hook_field_widget_single_element_form_alter().
+ */
+function labdoo_hub_field_widget_single_element_form_alter(array &$element, FormStateInterface $form_state, array $context): void {
+  $items = $context['items'];
+  if ($items->getName() !== 'field_branches_information' || $items->getEntity()->bundle() !== 'hub' || ($element['value']['#type'] ?? '') !== 'textarea') {
+    return;
+  }
+  // TextFormat builds the same [delta][value] input as the string widget.
+  // Never let an editor select a more permissive format for this legacy field.
+  $element = $element['value'];
+  $element['#type'] = 'text_format';
+  $element['#format'] = 'basic_html';
+  $element['#allowed_formats'] = ['basic_html'];
+}
+
+/**
+ * Implements hook_node_view_alter().
+ */
+function labdoo_hub_node_view_alter(array &$build, NodeInterface $node): void {
+  if ($node->bundle() !== 'hub' || !isset($build['field_branches_information'][0])) {
+    return;
+  }
+  $build['field_branches_information'][0] = [
+    '#type' => 'processed_text',
+    '#format' => 'basic_html',
+    '#text' => $node->get('field_branches_information')->value,
+    '#langcode' => $node->language()->getId(),
+  ];
+}
