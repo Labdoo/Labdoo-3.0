@@ -26,6 +26,7 @@ use Drupal\user\UserInterface;
 use Drupal\Core\Block\BlockPluginInterface;
 use Drupal\file\FileInterface;
 use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\Field\WidgetBase;
 use Drupal\Core\Site\Settings;
 use Drupal\Core\Url;
 
@@ -533,6 +534,19 @@ function labdoo_common_library_info_alter(array &$libraries, string $extension) 
     $libraries['geocoder']['js']['/modules/custom/labdoo_common/js/geocoder.drupal.secure.js'] = [];
   }
 
+  // The admin theme also needs the bundled Leaflet assets for edit maps.
+  if ($extension === 'geofield_map' && isset($libraries['leaflet'])) {
+    $cdn = 'https://unpkg.com/leaflet@1.0.3/dist/leaflet.';
+    $library = &$libraries['leaflet'];
+    if (isset($library['js'][$cdn . 'js'], $library['css']['component'][$cdn . 'css'])) {
+      $assets = \Drupal::service('labdoo_common.versioned_assets');
+      $local = 'themes/custom/labdoo_next/vendor/leaflet-1.0.3/dist/leaflet.';
+      unset($library['js'][$cdn . 'js'], $library['css']['component'][$cdn . 'css']);
+      $library['js']['/' . $assets->path($local . 'js')] = ['minified' => TRUE, 'preprocess' => FALSE];
+      $library['css']['component']['/' . $assets->path($local . 'css')] = ['preprocess' => FALSE];
+    }
+  }
+
   if ($extension === 'geofield_map' && isset($libraries['geocoder']['js']['js/geofield_map.geocoder.js'])) {
     unset($libraries['geocoder']['js']['js/geofield_map.geocoder.js']);
     $libraries['geocoder']['js']['/modules/custom/labdoo_common/js/geofield_map.geocoder.secure.js'] = [];
@@ -662,4 +676,37 @@ function labdoo_common_file_download($uri) {
   if (str_starts_with($uri, 'private://labdoo-translations/')) {
     return -1;
   }
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_prepare_form() for node edits.
+ */
+function labdoo_common_node_prepare_form(NodeInterface $node, string $operation, FormStateInterface $form_state): void {
+  if ($operation !== 'edit' || !in_array($node->bundle(), ['hub', 'dootronic'], TRUE) || !$node->hasField('field_locations')) {
+    return;
+  }
+  $display = $form_state->get('form_display');
+  $locations = $node->get('field_locations');
+  if (!$display || ($display->getComponent('field_locations')['type'] ?? '') !== 'geofield_map' || !$locations->access('edit') || $locations->isEmpty()) {
+    return;
+  }
+
+  // Migrated hubs may repeat the exact same point across many deltas.
+  if ($node->bundle() === 'hub') {
+    $points = [];
+    foreach ($locations as $item) {
+      $value = $item->getValue();
+      $points[$value['value']] = $value;
+    }
+    if (count($points) < count($locations)) {
+      $locations->setValue(array_values($points));
+    }
+  }
+
+  // WidgetBase treats items_count as the last index for unlimited fields.
+  // Leave further additions and removals to its normal AJAX handlers.
+  WidgetBase::setWidgetState([], 'field_locations', $form_state, [
+    'items_count' => count($locations) - 1,
+    'array_parents' => [],
+  ]);
 }
