@@ -6,7 +6,7 @@ dependencies:
     - field.storage.node.body
     - node.type.book
   module:
-    - text
+    - text_with_summary
 _core:
   default_config_hash: ixtdivMIK7bLEDlPssoK_n1NdWEQjhD2EZ8th_biWJo
 id: node.book.body

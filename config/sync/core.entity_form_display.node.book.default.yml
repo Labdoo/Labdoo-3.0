@@ -7,7 +7,7 @@ dependencies:
     - node.type.book
   module:
     - path
-    - text
+    - text_with_summary
 _core:
   default_config_hash: b_hvlXsOoKPjlyIXXp3Msda_pMWTEC4kFo61--akj0Y
 id: node.book.default

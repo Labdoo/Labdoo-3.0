@@ -31,6 +31,11 @@ map:
     - core/drupalSettings
     - geolocation/geolocation.map
 
+statistics_chartjs:
+  version: 4.4.0
+  js:
+    vendor/chart.js-4.4.0/dist/chart.umd.js: { minified: true, preprocess: false }
+
 lazy_chartjs:
   js:
     js/lazy-charts.js: {}

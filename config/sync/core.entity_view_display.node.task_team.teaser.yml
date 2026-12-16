@@ -16,7 +16,7 @@ dependencies:
     - field.field.node.task_team.field_team_comments
     - node.type.task_team
   module:
-    - text
+    - text_with_summary
     - user
 id: node.task_team.teaser
 targetEntityType: node

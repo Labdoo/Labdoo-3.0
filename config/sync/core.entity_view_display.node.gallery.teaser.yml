@@ -9,7 +9,7 @@ dependencies:
     - field.field.node.gallery.field_parent
     - node.type.gallery
   module:
-    - text
+    - text_with_summary
     - user
 id: node.gallery.teaser
 targetEntityType: node

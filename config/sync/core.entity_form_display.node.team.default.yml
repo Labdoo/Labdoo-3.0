@@ -11,7 +11,7 @@ dependencies:
     - node.type.team
   module:
     - image
-    - text
+    - text_with_summary
 id: node.team.default
 targetEntityType: node
 bundle: team

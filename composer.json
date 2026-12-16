@@ -93,7 +93,7 @@
         "geocoder-php/free-geoip-provider": "^4.5",
         "geocoder-php/google-maps-provider": "^4.7",
         "league/commonmark": "^2.5",
-        "predis/predis": "^2.2",
+        "predis/predis": "^3.8.1",
         "doctrine/annotations": "^2.0",
         "drupal/jquery_ui_datepicker": "^2.1",
         "drupal/jquery_ui_slider": "^2.1",

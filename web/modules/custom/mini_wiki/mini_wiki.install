@@ -167,3 +167,17 @@ function mini_wiki_update_10003() {
 
   return t('Removed the non-stored mini wiki path field from installed storage metadata.');
 }
+
+/**
+ * Replace the obsolete Pathauto widget before core recalculates dependencies.
+ */
+function mini_wiki_update_10004(): void {
+  $factory = \Drupal::configFactory();
+  foreach ($factory->listAll('core.entity_form_display.mini_wiki_page.') as $name) {
+    $display = $factory->getEditable($name);
+    if ($display->get('content.path.type') === 'pathauto') {
+      // Pathauto extends the core path widget under its original plugin ID.
+      $display->set('content.path.type', 'path')->save(TRUE);
+    }
+  }
+}

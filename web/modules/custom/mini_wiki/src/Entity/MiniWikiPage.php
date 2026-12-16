@@ -300,7 +300,7 @@ final class MiniWikiPage extends RevisionableContentEntityBase implements MiniWi
       ->setTranslatable(TRUE)
       ->setComputed(TRUE)
       ->setDisplayOptions('form', [
-        'type' => 'pathauto',
+        'type' => 'path',
         'weight' => 10,
       ])
       ->setDisplayConfigurable('form', TRUE);

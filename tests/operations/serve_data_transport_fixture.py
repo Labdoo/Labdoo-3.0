@@ -36,7 +36,14 @@ try:
     profile_path.write_text(text)
     profile_path.chmod(0o600)
     subprocess.run(['python3', '-B', str(ROOT / 'tests/upgrade/lab.py'), 'drush', 'cr'], check=True)
-    check = r"""echo json_encode(['fixture'=>\Drupal\Core\Site\Settings::get('labdoo_e2e_tls_redis', false),'backend'=>get_class(\Drupal::cache()),'tls'=>stream_get_meta_data(\Drupal::service('redis.factory')->getClient()->getConnection()->getResource())['crypto']['protocol']??null]);"""
+    check = r"""
+    $stream = \Drupal::service('redis.factory')->getClient()->getConnection()->getResource();
+    echo json_encode([
+        'fixture' => \Drupal\Core\Site\Settings::get('labdoo_e2e_tls_redis', false),
+        'backend' => get_class(\Drupal::cache()),
+        'tls' => $stream->getMetadata('crypto')['protocol'] ?? null,
+    ]);
+    """
     receipt = subprocess.run(['python3', '-B', str(ROOT / 'tests/upgrade/lab.py'), 'drush', 'php:eval', check],
                              capture_output=True, text=True, check=True)
     verified = json.loads(receipt.stdout)

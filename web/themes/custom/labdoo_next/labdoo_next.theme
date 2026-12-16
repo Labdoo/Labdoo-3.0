@@ -341,7 +341,7 @@ function labdoo_next_js_alter(array &$javascript, AttachedAssetsInterface $asset
   $gin_path = \Drupal::service('extension.list.theme')->getPath('gin') . '/dist/js/';
   foreach ($javascript as $key => &$asset) {
     // Public Next pages have no Gin toolbar or Gin color/dark-mode skin.
-    if (in_array($asset['data'], [$gin_path . 'toolbar.js', $gin_path . 'accent.js'], TRUE)) {
+    if (in_array($asset['data'], [$gin_path . 'toolbar.js', $gin_path . 'accent.js', $gin_path . 'escape_admin.js'], TRUE)) {
       unset($javascript[$key]);
       continue;
     }
@@ -350,6 +350,14 @@ function labdoo_next_js_alter(array &$javascript, AttachedAssetsInterface $asset
     // Early head scripts and explicitly asynchronous scripts keep their policy.
     if (($asset['scope'] ?? '') === 'footer' && ($asset['type'] ?? '') === 'file' && empty($asset['attributes']['async'])) {
       $asset['attributes']['defer'] = TRUE;
+      // Drupal 11.5 can load its bootstrap aggregate before the other deferred
+      // scripts finish downloading. Attach behaviors after they all register.
+      if ($asset['data'] === 'core/misc/drupal.init.js') {
+        $asset['group'] = JS_THEME;
+        $asset['weight'] = PHP_INT_MAX;
+        $asset['preprocess'] = FALSE;
+        $asset['aggregate_target']['js'] = FALSE;
+      }
     }
   }
 }

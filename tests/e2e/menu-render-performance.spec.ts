@@ -3,8 +3,13 @@ import { test, expect, goto, networkGuard } from './helpers';
 test('header controls keep their final layout before footer scripts attach @responsive', async ({ page }, info) => {
   let release!: () => void;
   const blocked = new Promise<void>(resolve => { release = resolve; });
+  let delayed = 0;
   await page.route('**/files/js/**', async route => {
-    if (route.request().url().includes('scope=footer')) await blocked;
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get('scope') === 'footer' || query.has('libraries')) {
+      delayed++;
+      await blocked;
+    }
     await route.continue();
   });
   try {
@@ -17,6 +22,7 @@ test('header controls keep their final layout before footer scripts attach @resp
     if (mobile) await expect(utilities).toBeHidden();
     else await expect(utilities).toBeVisible();
     await expect(page.locator('h1.page-title')).toBeVisible();
+    await expect.poll(() => delayed).toBeGreaterThan(0);
     const before = await page.locator('.ldn-header__inner').boundingBox();
     release();
     await page.waitForLoadState('domcontentloaded');
@@ -31,13 +37,16 @@ test('public footer scripts defer without changing their dependency order @respo
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await goto(page, '/en/teams-activities', info);
-  const scripts = await page.locator('script[src]').evaluateAll(elements => elements.map(element => ({
+  const scripts = await page.locator('body script[src]').evaluateAll(elements => elements.map(element => ({
     src: (element as HTMLScriptElement).src, defer: (element as HTMLScriptElement).defer,
   })));
-  const footer = scripts.filter(script => script.src.includes('scope=footer') || script.src.includes('/jquery/'));
-  expect(footer.length).toBeGreaterThan(1);
+  const footer = scripts.filter(script => /\/files\/js\/|\/jquery\/|\/drupal\.init\.js/.test(script.src));
+  expect(footer.length).toBeGreaterThan(2);
   expect(footer.every(script => script.defer)).toBe(true);
-  expect(scripts.findIndex(script => script.src.includes('/jquery/'))).toBeLessThan(scripts.findIndex(script => script.src.includes('scope=footer')));
+  const jquery = footer.findIndex(script => script.src.includes('/jquery/'));
+  expect(jquery).toBeGreaterThanOrEqual(0);
+  expect(footer.slice(jquery + 1).some(script => script.src.includes('/files/js/'))).toBe(true);
+  expect(footer.at(-1)!.src).toContain('/drupal.init.js');
   expect(errors).toEqual([]);
 });
 

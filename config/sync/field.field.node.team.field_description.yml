@@ -7,7 +7,7 @@ dependencies:
     - filter.format.basic_html
     - node.type.team
   module:
-    - text
+    - text_with_summary
 id: node.team.field_description
 field_name: field_description
 entity_type: node

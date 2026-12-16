@@ -13,6 +13,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Predis\Client;
 use Predis\Command\CommandInterface;
 use Predis\Connection\ConnectionInterface;
+use Predis\Connection\Parameters;
 use Predis\Response\Error;
 use Predis\Response\ServerException;
 
@@ -37,6 +38,7 @@ class RedisReportControllerTest extends UnitTestCase {
     $payload .= ($format === 'sectioned' ? "# Clients\r\n" : '') . "connected_clients:1\r\n";
     $payload .= ($format === 'sectioned' ? "# Memory\r\n" : '') . "used_memory:1024\r\nused_memory_human:1K\r\nmaxmemory:1048576\r\nmaxmemory_policy:allkeys-lru\r\n";
     $connection = $this->createMock(ConnectionInterface::class);
+    $connection->method('getParameters')->willReturn(new Parameters());
     $connection->expects($this->exactly(2))->method('executeCommand')->willReturnCallback(static function (CommandInterface $command) use ($payload) {
       return match ($command->getId()) {
         'INFO' => $payload,
@@ -58,6 +60,7 @@ class RedisReportControllerTest extends UnitTestCase {
    */
   public function testInfoFailuresPropagate(): void {
     $connection = $this->createMock(ConnectionInterface::class);
+    $connection->method('getParameters')->willReturn(new Parameters());
     $connection->method('executeCommand')->willReturn(new Error('NOPERM INFO denied'));
     $controller = (new \ReflectionClass(RedisReportController::class))->newInstanceWithoutConstructor();
     (new \ReflectionProperty($controller, 'redis'))->setValue($controller, new Client($connection));

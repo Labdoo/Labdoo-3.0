@@ -8,7 +8,7 @@ dependencies:
     - node.type.action
   module:
     - node
-    - text
+    - text_with_summary
     - user
 _core:
   default_config_hash: 6eeliKIydPjqyv5V__QqTfahvJMWkHjOVUUuUIdB1ik

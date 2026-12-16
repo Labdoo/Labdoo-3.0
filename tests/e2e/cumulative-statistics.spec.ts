@@ -25,7 +25,11 @@ test('historical totals include older records, boundaries, inactive months and e
 
 for (const language of ['en', 'es']) {
   test(`cumulative charts render historical totals in ${language} @responsive`, async ({ page }, info) => {
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
     expect((await goto(page, `/${language}/statistics/advanced`, info)).status()).toBe(200);
+    await expect(page.locator('script[src*="cdn.jsdelivr.net/npm/chart.js"]')).toHaveCount(0);
+    expect(errors).toEqual([]);
     for (const [id, key] of Object.entries(charts)) {
       const canvas = page.locator(`#${id}`);
       await canvas.scrollIntoViewIfNeeded();

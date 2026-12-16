@@ -10,7 +10,7 @@ dependencies:
   module:
     - media_library
     - path
-    - text
+    - text_with_summary
 id: node.gallery.default
 targetEntityType: node
 bundle: gallery

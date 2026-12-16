@@ -12,5 +12,6 @@ test('mini wiki language metadata remains revisionable', async ({}, info) => {
   expect(stdout).toContain('mini_wiki_path_computed=true');
   expect(stdout).toContain('mini_wiki_path_translatable=true');
   expect(stdout).toContain('mini_wiki_path_update_pending=false');
+  expect(stdout).toContain('mini_wiki_path_widget=path');
   expect(stdout).toContain('mini_wiki_schema_warnings=0');
 });

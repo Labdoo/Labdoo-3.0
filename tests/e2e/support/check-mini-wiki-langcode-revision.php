@@ -1,6 +1,13 @@
 <?php
 
+/**
+ * @file
+ * Checks Mini Wiki revision metadata and alias widget dependencies.
+ */
+
 declare(strict_types=1);
+
+require __DIR__ . '/assert-isolated.php';
 
 $field_manager = \Drupal::service('entity_field.manager');
 $schema_repository = \Drupal::service('entity.last_installed_schema.repository');
@@ -29,4 +36,11 @@ if (!$path->isComputed() || !$path->isTranslatable() || $installed_path || $path
   throw new RuntimeException('The mini wiki path field must follow Drupal path-field storage and produce no schema warnings.');
 }
 
+$display = \Drupal::service('entity_display.repository')
+  ->getFormDisplay('mini_wiki_page', 'mini_wiki_page');
+$display->calculateDependencies();
+if ($path->getDisplayOptions('form')['type'] !== 'path' || $display->getRenderer('path')?->getPluginId() !== 'path') {
+  throw new RuntimeException('Mini wiki must use the core path widget for URL aliases.');
+}
+echo "mini_wiki_path_widget=path\n";
 printf("mini_wiki_langcode_revisionable=true\nmini_wiki_langcode_update_pending=false\nmini_wiki_path_computed=true\nmini_wiki_path_translatable=true\nmini_wiki_path_update_pending=false\nmini_wiki_schema_warnings=0\n");

@@ -895,6 +895,8 @@ display:
               authenticated: authenticated
             min_placeholder: null
             max_placeholder: null
+            min_label: Min
+            max_label: Max
             placeholder: null
           is_grouped: true
           group_info:
@@ -978,6 +980,8 @@ display:
               administrator: '0'
             min_placeholder: ''
             max_placeholder: ''
+            min_label: Min
+            max_label: Max
             placeholder: ''
           is_grouped: false
           group_info:

@@ -759,6 +759,8 @@ display:
               laptop_manager: '0'
             min_placeholder: ''
             max_placeholder: ''
+            min_label: Min
+            max_label: Max
             placeholder: ''
           is_grouped: false
           group_info:
@@ -813,6 +815,8 @@ display:
               laptop_manager: '0'
             min_placeholder: ''
             max_placeholder: ''
+            min_label: Min
+            max_label: Max
             placeholder: ''
           is_grouped: false
           group_info:
@@ -867,6 +871,8 @@ display:
               laptop_manager: '0'
             min_placeholder: ''
             max_placeholder: ''
+            min_label: Min
+            max_label: Max
             placeholder: ''
           is_grouped: false
           group_info:

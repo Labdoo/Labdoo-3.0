@@ -17,7 +17,7 @@ dependencies:
   module:
     - comment
     - datetime
-    - text
+    - text_with_summary
 id: node.task_team.default
 targetEntityType: node
 bundle: task_team

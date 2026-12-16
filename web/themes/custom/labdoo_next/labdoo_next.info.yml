@@ -34,3 +34,4 @@ libraries-override:
       component:
         dist/css/theme/font.css: false
   charts_chartjs/chartjs: labdoo_next/lazy_chartjs
+  labdoo_statistics/chartjs: labdoo_next/statistics_chartjs

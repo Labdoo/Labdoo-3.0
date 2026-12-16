@@ -20,7 +20,7 @@ class IndexedResults extends LiveResults {
   /**
    * {@inheritdoc}
    */
-  public function getAutocompleteSuggestions(QueryInterface $query, $incomplete_key, $user_input) {
+  public function getAutocompleteSuggestions(QueryInterface $query, $incomplete_key, $user_input): array {
     // The standard suggester loads every matching entity to build its output.
     // Limit that work independently of the global autocomplete limit.
     $query->range(0, 5);

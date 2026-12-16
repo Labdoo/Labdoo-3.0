@@ -1,11 +1,17 @@
+chartjs:
+  js:
+    https://cdn.jsdelivr.net/npm/chart.js: { type: external, minified: true }
+
 advanced_statistics:
   version: 1.x
   js:
-    https://cdn.jsdelivr.net/npm/chart.js: { type: external, minified: true }
     js/advanced_statistics.js: {}
   css:
     theme:
       css/advanced_statistics.css: {}
   dependencies:
+    - labdoo_statistics/chartjs
+    - core/jquery
+    - core/once
     - core/drupal
     - core/drupalSettings

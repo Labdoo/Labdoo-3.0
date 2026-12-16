@@ -16,7 +16,7 @@ dependencies:
     - address
     - geofield_map
     - path
-    - text
+    - text_with_summary
 id: node.action.default
 targetEntityType: node
 bundle: action
