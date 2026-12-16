@@ -15,6 +15,14 @@ for (const [name, url] of dashboards) {
     const form = page.locator('.ldn-sidebar .views-exposed-form').first();
     await form.scrollIntoViewIfNeeded();
     await expect(form).toBeVisible();
+    const dropdowns = form.locator('select:visible');
+    if (name !== 'actions') await expect(dropdowns.first()).toBeVisible();
+    for (const dropdown of await dropdowns.all()) {
+      await expect(dropdown).toHaveCSS('border-radius', '7px');
+      await dropdown.focus();
+      await expect(dropdown).toBeFocused();
+      await expect(dropdown).not.toHaveCSS('box-shadow', 'none');
+    }
     const fields = form.locator('div.form-item').filter({ has: page.locator('input[type="text"], select') });
     expect(await fields.count()).toBeGreaterThan(0);
     for (const field of await fields.all()) {
@@ -31,6 +39,23 @@ for (const [name, url] of dashboards) {
       expect(geometry.height, 'A single labelled control must not reserve a tall empty row').toBeLessThan(120);
       expect(geometry.trailingSpace, 'The next field must follow the control without a large blank area').toBeLessThan(24);
       expect(geometry.fits, 'Controls must fit inside the filter panel').toBe(true);
+    }
+    const ranges = form.locator('fieldset').filter({ has: page.locator('input[name$="[min]"]') });
+    if (name === 'trips') await expect(ranges).toHaveCount(3);
+    for (const range of await ranges.all()) {
+      const min = range.locator('input[name$="[min]"]');
+      const max = range.locator('input[name$="[max]"]');
+      await expect(min).toBeVisible();
+      await expect(max).toBeVisible();
+      const left = (await min.boundingBox())!;
+      const right = (await max.boundingBox())!;
+      expect(right.y).toBeCloseTo(left.y, 0);
+      expect(right.x - left.x - left.width).toBeGreaterThanOrEqual(8);
+      await expect(range).toHaveCSS('border-width', '0px');
+      await expect(range).toHaveCSS('box-shadow', 'none');
+      await min.focus();
+      await page.keyboard.press('Tab');
+      await expect(max).toBeFocused();
     }
     const choices = await form.locator('.form-type--boolean').evaluateAll(elements => elements.map(element => {
       const control = element.querySelector('input')!.getBoundingClientRect();

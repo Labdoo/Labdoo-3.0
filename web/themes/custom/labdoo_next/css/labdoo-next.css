@@ -316,6 +316,16 @@ body.labdoo-next {
 .labdoo-next .ldn-breadcrumb .breadcrumb {
   padding: 0;
 }
+/* Claro already adds a direction-aware separator before each subsequent item. */
+.labdoo-next .ldn-breadcrumb .breadcrumb__item::after {
+  content: none;
+}
+.labdoo-next .ldn-breadcrumb .breadcrumb__item:last-child {
+  min-width: 0;
+}
+.labdoo-next .ldn-breadcrumb .breadcrumb__text {
+  max-width: 48ch;
+}
 .labdoo-next .ldn-breadcrumb a {
   color: var(--ldn-muted);
 }
@@ -667,6 +677,16 @@ body.labdoo-next {
   flex: 1 1 180px;
   margin: 0;
 }
+.labdoo-next .views-exposed-form fieldset:has(input[name$="[min]"]):has(input[name$="[max]"]) {
+  box-shadow: none;
+}
+.labdoo-next .views-exposed-form .form-item:has(> input:is([name$="[min]"], [name$="[max]"])) {
+  float: inline-start;
+  min-width: 0;
+}
+.labdoo-next .views-exposed-form .form-item:has(> input[name$="[min]"]) {
+  margin-inline-end: 8px;
+}
 .labdoo-next .views-exposed-form .form-actions {
   margin: 0;
   display: flex;
@@ -711,6 +731,9 @@ body.labdoo-next {
 .labdoo-next input[type="submit"]:hover {
   background: var(--ldn-primary-hover);
   color: #fff;
+}
+.labdoo-next .view-header:has(.button) {
+  margin-block-end: 16px;
 }
 .labdoo-next .ldn-table-scroll {
   width: 100%;
@@ -772,20 +795,28 @@ body.labdoo-next {
 .labdoo-next .pager {
   margin-block: 24px;
 }
-.labdoo-next .pager__item a {
+.labdoo-next .pager .pager__item a {
   min-width: 38px;
   min-height: 38px;
   border-radius: 8px;
-  color: var(--ldn-green);
+  background-color: transparent !important;
+  color: var(--ldn-ink) !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-bottom: 1px solid transparent !important;
-  transition: color .2s ease, background-color .2s ease;
+  transition: color .2s ease;
 }
-.labdoo-next .pager__item.is-active a {
-  background: var(--ldn-green);
-  color: #fff;
+.labdoo-next .pager .pager__item.is-active a,
+.labdoo-next .pager .pager__item a:is(.is-active, :hover, :focus-visible) {
+  color: var(--ldn-green) !important;
+  border-bottom-color: currentColor !important;
+}
+/* Keep Claro's arrows when the base theme resets the hover background. */
+.labdoo-next .pager .pager__link--action-link::before,
+.labdoo-next .pager .pager__link--action-link::after {
+  background: currentColor !important;
+  mask: var(--background-image) center no-repeat;
 }
 .labdoo-next .labdoo-gallery-grid {
   gap: 14px;
@@ -850,6 +881,7 @@ body.labdoo-next {
 }
 .labdoo-next .ldn-site input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="hidden"]),
 .labdoo-next .ldn-site select,
+.labdoo-next .ldn-site .views-exposed-form select,
 .labdoo-next .ldn-site textarea {
   border-color: var(--ldn-control-border) !important;
   border-radius: 7px !important;
@@ -1167,7 +1199,7 @@ body.labdoo-next {
   color: var(--ldn-green) !important;
 }
 .labdoo-next .pager__link .pager__item-title {
-  color: var(--ldn-ink) !important;
+  color: inherit !important;
 }
 .labdoo-next .ldn-main .alert-success {
   color: var(--ldn-ink);
