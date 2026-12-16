@@ -9,6 +9,7 @@ use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Queue\QueueWorkerBase;
 use Drupal\geocoder\GeocoderInterface;
 use Drupal\labdoo_dootrip\Service\Compute\DootripComputeInterface;
+use Drupal\labdoo_dootrip\Service\TripCountryIndex;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -60,8 +61,10 @@ class DootripGeocoding extends QueueWorkerBase implements ContainerFactoryPlugin
    *   The Dootrip compute service.
    * @param \Drupal\geocoder\GeocoderInterface $geocoder
    *   The geocoder service.
+   * @param \Drupal\labdoo_dootrip\Service\TripCountryIndex $countryIndex
+   *   The dashboard country index.
    */
-  public function __construct(array $configuration, $plugin_id, $plugin_definition, EntityTypeManagerInterface $entity_type_manager, DootripComputeInterface $dootrip_compute, GeocoderInterface $geocoder) {
+  public function __construct(array $configuration, $plugin_id, $plugin_definition, EntityTypeManagerInterface $entity_type_manager, DootripComputeInterface $dootrip_compute, GeocoderInterface $geocoder, private readonly TripCountryIndex $countryIndex) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
     $this->entityTypeManager = $entity_type_manager;
     $this->dootripCompute = $dootrip_compute;
@@ -78,7 +81,8 @@ class DootripGeocoding extends QueueWorkerBase implements ContainerFactoryPlugin
       $plugin_definition,
       $container->get('entity_type.manager'),
       $container->get('labdoo_dootrip.compute'),
-      $container->get('geocoder')
+      $container->get('geocoder'),
+      $container->get('labdoo_dootrip.country_index'),
     );
   }
 
@@ -193,6 +197,10 @@ class DootripGeocoding extends QueueWorkerBase implements ContainerFactoryPlugin
       if ($modified) {
         $node->save();
       }
+      $this->countryIndex->remember($node, [
+        'origin_country' => $originCountryCode ?? NULL,
+        'destination_country' => $destinationCountryCode ?? NULL,
+      ]);
     }
   }
 

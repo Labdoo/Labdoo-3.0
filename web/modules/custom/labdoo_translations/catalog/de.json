@@ -1,6 +1,9 @@
 {
   "language": "de",
   "translations": {
+    "455cc54dab7ceee48d99b779356424d8ff7e311d30d1f6adfbf31cde52fd832f": "Auslastung",
+    "c5587fb163b72b9bfa7b1128cb491bb88211451e1e56232bf7600c3d69164e3b": "Abreiseland",
+    "30c6d752b57ef8a3f337133a9dd4ba3a37a47f3c7a5bd1652242279e52ff9dcc": "Zielland",
     "a4e0e4193105996001d81c22a7342487599f6366029fcd17899eaa6fc08d4bd4": "Druckversion",
     "55a8e8cfebf05777515602f9c84121466d6bcc39005deefef47b118b82eb3ee4": "Laptop-Verantwortliche",
     "673ac92f89911dd0ff7785fad6395a7cf2f40c79f6a11a41f791b577bb943ad8": "Dootronics verwalten und ihre Daten aktuell halten.",

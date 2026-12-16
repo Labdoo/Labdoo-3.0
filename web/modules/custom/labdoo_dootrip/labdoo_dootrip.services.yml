@@ -1,4 +1,7 @@
 services:
+  labdoo_dootrip.country_index:
+    class: Drupal\labdoo_dootrip\Service\TripCountryIndex
+    arguments: ['@database', '@keyvalue', '@cache.default', '@cache_tags.invalidator']
   labdoo_dootrip.export.csv:
     class: Drupal\labdoo_dootrip\Service\Export\CsvExport
     arguments: ['@labdoo_common.repository.view']

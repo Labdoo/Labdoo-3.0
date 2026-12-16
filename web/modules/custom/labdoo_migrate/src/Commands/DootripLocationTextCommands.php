@@ -131,6 +131,7 @@ final class DootripLocationTextCommands extends DrushCommands {
             $labels->set($key, $replacement);
             Cache::invalidateTags([
               'labdoo_dootrip_location_labels:' . $last,
+              'config:views.view.dootrips_dashboard',
               'node:' . $last,
             ]);
             $stats['updated']++;

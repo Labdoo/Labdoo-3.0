@@ -1,6 +1,9 @@
 {
   "language": "en",
   "translations": {
+    "455cc54dab7ceee48d99b779356424d8ff7e311d30d1f6adfbf31cde52fd832f": "Load",
+    "c5587fb163b72b9bfa7b1128cb491bb88211451e1e56232bf7600c3d69164e3b": "Origin country",
+    "30c6d752b57ef8a3f337133a9dd4ba3a37a47f3c7a5bd1652242279e52ff9dcc": "Destination country",
     "a4e0e4193105996001d81c22a7342487599f6366029fcd17899eaa6fc08d4bd4": "Printer-friendly version",
     "55a8e8cfebf05777515602f9c84121466d6bcc39005deefef47b118b82eb3ee4": "Laptop manager",
     "673ac92f89911dd0ff7785fad6395a7cf2f40c79f6a11a41f791b577bb943ad8": "Manage dootronics and keep their records up to date.",
@@ -1438,6 +1441,9 @@
     "cb7fa1eedc02c47aa95a5aa0c4570d8c6bcf2b96c0fb5b56824edafc0af6b5d1": "Highlight color"
   },
   "unchanged": {
+    "455cc54dab7ceee48d99b779356424d8ff7e311d30d1f6adfbf31cde52fd832f": "source_language",
+    "c5587fb163b72b9bfa7b1128cb491bb88211451e1e56232bf7600c3d69164e3b": "source_language",
+    "30c6d752b57ef8a3f337133a9dd4ba3a37a47f3c7a5bd1652242279e52ff9dcc": "source_language",
     "0001efe541fe5a0d6196e1752f22025dd4b1d8887891f06844dfc493d8fdc046": "source_language",
     "0028d0c4516ea7d7b965ef41e266dacf8d5eaf47992f8aad9cf6d0b113eb906a": "source_language",
     "00672f9f8f224f2961847e07abd863089578b65628a7d0bcc47c20622e60b091": "source_language",

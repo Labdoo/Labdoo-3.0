@@ -100,6 +100,32 @@ function labdoo_dootrip_theme() {
  * Implements hook_form_alter().
  */
 function labdoo_dootrip_form_alter(&$form, FormStateInterface $form_state, $form_id) {
+  if ($form_id === 'views_exposed_form' && ($form['#id'] ?? '') === 'views-exposed-form-dootrips-dashboard-page-1') {
+    $countries = \Drupal::service('country_manager')->getList();
+    $filters = [
+      'load' => [t('Load', [], ['context' => 'Dootrip occupancy']), [1 => t('Full'), 0 => t('Not full')]],
+      'origin_country' => [t('Origin country'), $countries],
+      'destination_country' => [t('Destination country'), $countries],
+    ];
+    $input = array_filter($form_state->getUserInput(), 'is_string');
+    foreach ($filters as $key => [$title, $options]) {
+      $form[$key] = [
+        '#type' => 'select',
+        '#title' => $title,
+        '#options' => ['All' => t('- Any -')] + $options,
+        '#default_value' => $input[$key] ?? 'All',
+        '#attributes' => ['class' => ['chosen-disable']],
+      ];
+    }
+    // Keep the existing order and place the selectors before the ranges.
+    $keys = array_keys($form);
+    $offset = array_search('field_status_dootrip_value', $keys, TRUE);
+    if ($offset !== FALSE) {
+      $form = array_slice($form, 0, $offset + 1, TRUE)
+        + array_intersect_key($form, $filters) + $form;
+    }
+    $form['#cache']['contexts'][] = 'url.query_args';
+  }
   if (
     $form_id === 'views_exposed_form' &&
     isset($form['#id'])
@@ -299,6 +325,7 @@ function labdoo_dootrip_has_any_field_changed(
  */
 function labdoo_dootrip_entity_delete(EntityInterface $entity) {
   if ($entity instanceof NodeInterface && $entity->bundle() === 'dootrip') {
+    \Drupal::keyValue('labdoo_dootrip_countries')->delete((string) $entity->id());
     /** @var \Drupal\labdoo_dootrip\Service\Compute\DootripComputeInterface $dootripCompute */
     $dootripCompute = \Drupal::service('labdoo_dootrip.compute');
     $dootripCompute->enqueueCapacityRecompute($entity);
@@ -387,6 +414,21 @@ function labdoo_dootrip_views_query_alter(ViewExecutable $view, QueryPluginBase 
     return;
   }
   if ($view->id() == 'dootrips_dashboard') {
+    if (in_array($view->current_display, ['default', 'page_1', 'block_1'], TRUE)) {
+      $input = array_filter($view->getExposedInput(), 'is_string');
+      $load = $input['load'] ?? 'All';
+      if (in_array($load, ['0', '1'], TRUE)) {
+        $alias = $query->ensureTable('node__field_full');
+        $query->addWhere('1', $alias . '.field_full_value', $load);
+      }
+      foreach (['origin_country', 'destination_country'] as $key) {
+        $country = $input[$key] ?? 'All';
+        if (preg_match('/^[A-Z]{2}$/D', $country)) {
+          $ids = \Drupal::service('labdoo_dootrip.country_index')->matches($key, $country);
+          $query->addWhere('1', 'node_field_data.nid', $ids ?: [0], 'IN');
+        }
+      }
+    }
     $user_id = \Drupal::request()->query->get('u');
     $mine = \Drupal::request()->query->get('mine');
 
