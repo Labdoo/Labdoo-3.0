@@ -1,0 +1,6 @@
+leaflet_coordinates:
+  js:
+    js/leaflet-coordinates.js: {}
+  dependencies:
+    - geofield_map/leaflet
+    - geofield_map/geofield_map_widget
