@@ -156,6 +156,46 @@ function labdoo_dootrip_form_alter(&$form, FormStateInterface $form_state, $form
 }
 
 /**
+ * Implements hook_field_widget_single_element_WIDGET_TYPE_form_alter().
+ */
+function labdoo_dootrip_field_widget_single_element_geofield_map_form_alter(array &$element, FormStateInterface $form_state, array $context): void {
+  $items = $context['items'];
+  if ($items->getEntity()->bundle() === 'dootrip'
+    && in_array($items->getName(), ['field_origin_of_the_trip', 'field_destination_of_the_trip'], TRUE)
+    && ($element['value']['#map_library'] ?? NULL) === 'leaflet') {
+    $element['value']['#cache']['contexts'][] = 'user.permissions';
+    $element['value']['#after_build'][] = 'labdoo_dootrip_leaflet_after_build';
+  }
+}
+
+/**
+ * Uses the widget's permission-checked geocoder setting for both trip points.
+ */
+function labdoo_dootrip_leaflet_after_build(array $element, FormStateInterface $form_state): array {
+  $settings = &$element['#attached']['drupalSettings']['geofield_map'][$element['#mapid']];
+  if (empty($settings['gmap_api_key'])) {
+    unset($settings['map_types_leaflet']['GoogleMaps_Roads']);
+    if ($settings['map_type'] === 'GoogleMaps_Roads') {
+      $settings['map_type'] = 'OpenStreetMap_Mapnik';
+    }
+  }
+
+  // Trip address lookup uses Drupal's geocoder exclusively.
+  $settings['gmap_places'] = 0;
+  // The widget creates the search input before checking endpoint access.
+  // Without access, keep marker and coordinate editing but skip its fallback
+  // to the browser's Google geocoder.
+  if (empty($settings['gmap_geocoder'])) {
+    $element['map']['geocode']['#access'] = FALSE;
+    $settings['searchid'] = NULL;
+    $settings['labdooCoordinatesOnly'] = TRUE;
+    $settings['labdooMarkerLabel'] = (string) $element['#title'];
+    $element['#attached']['library'][] = 'labdoo_dootrip/leaflet_coordinates';
+  }
+  return $element;
+}
+
+/**
  * Validates dootrip departure/arrival date order.
  */
 function labdoo_dootrip_validate_date_order(array &$form, FormStateInterface $form_state): void {
