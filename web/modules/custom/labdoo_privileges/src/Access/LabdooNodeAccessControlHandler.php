@@ -54,7 +54,8 @@ class LabdooNodeAccessControlHandler extends NodeAccessControlHandler {
     $return_as_object = FALSE,
   ) {
     $result = parent::access($entity, $operation, $account, TRUE);
-    if ($result->isNeutral()) {
+    // Keep Core's cache dependencies even when it grants no read access.
+    if ($result->isNeutral() && !str_starts_with($operation, 'view')) {
       $result = $account === NULL
         ? AccessResult::neutral()
         : $this->checkAccess($entity, $operation, $account);
@@ -72,12 +73,19 @@ class LabdooNodeAccessControlHandler extends NodeAccessControlHandler {
       return parent::checkAccess($node, $operation, $account);
     }
 
+    if ($operation === 'view all revisions') {
+      // The public revision list also exposes the current title and history.
+      return parent::checkAccess($node, $operation, $account)
+        ->andIf($this->access($node, 'view', $account, TRUE));
+    }
+
+    if (str_starts_with($operation, 'view')) {
+      return parent::checkAccess($node, $operation, $account);
+    }
+
     $hasAccess = $this->userHasAccess($node, $account);
 
     switch ($operation) {
-      case 'view':
-        return AccessResult::allowed();
-
       case 'update':
       case 'clone':
         // Allow editing of own nodes for owners or additional editors.
