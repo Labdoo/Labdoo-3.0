@@ -83,7 +83,7 @@ function labdoo_next_page_attachments_alter(array &$attachments): void {
       }
     }
     $attachments['#attached']['library'][] = 'labdoo_next/public';
-    $unused = ['gin/gin_init', 'gin/gin_custom_css', 'gin/sticky'];
+    $unused = ['labdoo_next/design', 'gin/gin_init', 'gin/gin_custom_css', 'gin/sticky'];
     $attachments['#attached']['library'] = array_values(array_diff($attachments['#attached']['library'] ?? [], $unused));
     foreach (array_keys($attachments['#attached']['drupalSettings']['lang_dropdown'] ?? []) as $key) {
       $attachments['#attached']['drupalSettings']['lang_dropdown'][$key]['widget'] = 'native';
@@ -288,7 +288,9 @@ function labdoo_next_js_settings_alter(array &$settings, AttachedAssetsInterface
  */
 function labdoo_next_css_alter(array &$css, AttachedAssetsInterface $assets): void {
   labdoo_next_version_assets($css);
-  if (!\Drupal::currentUser()->isAnonymous()) {
+  // The CDN fetches aggregates without cookies. Rebuild the same groups
+  // from the libraries in the URL, even for an authenticated page.
+  if (!in_array('labdoo_next/public', $assets->getLibraries(), TRUE)) {
     return;
   }
   // Public Next pages keep Claro's form, table, pager and dialog components.
@@ -326,6 +328,11 @@ function labdoo_next_css_alter(array &$css, AttachedAssetsInterface $assets): vo
     $path = $asset['data'];
     if (str_starts_with($path, $gin_path) || in_array($path, $admin_paths, TRUE)) {
       unset($css[$key]);
+    }
+    elseif ($asset['library'] === 'claro/global-styling' && $asset['category'] === 'component') {
+      // This component set is filtered above. Keep the full library list
+      // in its URL so Drupal can reproduce the public and read-page variants.
+      $css[$key]['aggregate_target']['css'] = FALSE;
     }
   }
 }

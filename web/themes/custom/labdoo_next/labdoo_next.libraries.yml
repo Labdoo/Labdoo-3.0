@@ -1,4 +1,4 @@
-design:
+design: &design
   css:
     theme:
       css/labdoo-next.css: { weight: 100 }
@@ -45,10 +45,9 @@ lazy_chartjs:
     - core/once
     - charts/global
 
-# Separate the CSS asset cache for anonymous public pages and editorial pages.
-public:
-  dependencies:
-    - labdoo_next/design
+# A dependency-only alias is stripped from Drupal's aggregate URLs. Give
+# public pages their own library identity with the same design assets.
+public: *design
 
 analytics_consent:
   js:
