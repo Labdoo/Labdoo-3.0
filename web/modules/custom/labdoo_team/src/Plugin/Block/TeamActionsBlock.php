@@ -154,7 +154,7 @@ class TeamActionsBlock extends BlockBase implements ContainerFactoryPluginInterf
       return $empty;
     }
 
-    $editLink = $this->linkHelper->generateEditLink($team);
+    $editLink = $this->currentUser->isAuthenticated() ? $this->linkHelper->generateEditLink($team) : '';
     $wallLink = $this->linkHelper->generateWallLink($team);
     $aboutLink = $team->toUrl()->toString();
 

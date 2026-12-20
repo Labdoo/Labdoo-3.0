@@ -1,0 +1,5 @@
+/* Keep the first entry visible before Drupal attaches and without JavaScript. */
+.block-views-blockactions-block-1 .view-content:not(.is-rotating) > .views-row ~ .views-row,
+.block-views-blockactions-block-1 .views-row[hidden] {
+  display: none;
+}

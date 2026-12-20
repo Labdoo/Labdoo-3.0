@@ -1,11 +1,6 @@
 display:
   block_1:
     display_options:
-      pager:
-        options:
-          expose:
-            items_per_page_label: 'Items per page'
-            offset_label: Offset
       title: 'Happening right now...'
     display_title: 'Happening right now...'
   default:

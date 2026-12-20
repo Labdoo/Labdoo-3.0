@@ -7,12 +7,6 @@ display:
             time_diff:
               future_format: '@interval després'
               past_format: 'fa @interval'
-      pager:
-        options:
-          expose:
-            items_per_page_label: 'Articles per pàgina'
-            items_per_page_options_all_label: '- Tot -'
-            offset_label: Compensar
       title: 'Passant ara mateix...'
     display_title: 'Passant ara mateix...'
   default:

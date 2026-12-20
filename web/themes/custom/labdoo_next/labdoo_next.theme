@@ -397,6 +397,13 @@ function labdoo_next_responsive_images(string $output): string {
     'edoovillage' => [752, 704],
     'labdoo-stories-header' => [1322, 213],
   ];
+  // The rotating activity list defers loading hidden status images.
+  $status_icons = [
+    'laptop-delivered' => [707, 469],
+    'laptop-dootripped' => [778, 345],
+    'laptop-recycled' => [322, 294],
+    'laptop-sanitized' => [609, 408],
+  ];
   $document = Html::load($output);
   foreach ($document->getElementsByTagName('img') as $image) {
     $src = $image->getAttribute('src');
@@ -415,11 +422,15 @@ function labdoo_next_responsive_images(string $output): string {
     if ($name === 'laptop-simple') {
       $name = 'laptop';
     }
+    $width = (int) $image->getAttribute('width');
+    if (isset($status_icons[$name]) && $width > 0 && $width <= 90 && !$image->hasAttribute('height')) {
+      [$source_width, $source_height] = $status_icons[$name];
+      $image->setAttribute('height', (string) round($width * $source_height / $source_width));
+    }
     if (!isset($originals[$name])) {
       continue;
     }
     $header = $name === 'labdoo-stories-header';
-    $width = (int) $image->getAttribute('width');
     // Large in-content illustrations retain their original resolution.
     if (!$header && (!$width || $width > 90)) {
       continue;

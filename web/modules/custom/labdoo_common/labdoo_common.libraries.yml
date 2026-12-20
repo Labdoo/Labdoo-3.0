@@ -1,11 +1,11 @@
 auto_rotate_mini_missions:
-  version: 1.x
+  css:
+    component:
+      css/mini-missions.css: {}
   js:
     js/auto-rotate-mini-missions.js: {}
   dependencies:
-    - core/jquery
     - core/drupal
-    - core/drupal.ajax
     - core/once
 
 media_library_admin:

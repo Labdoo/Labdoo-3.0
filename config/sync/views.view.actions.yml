@@ -813,24 +813,10 @@ display:
           separator: ', '
           field_api_classes: false
       pager:
-        type: mini
+        type: some
         options:
           offset: 0
-          pagination_heading_level: h4
-          items_per_page: 1
-          total_pages: 10
-          id: 0
-          tags:
-            next: ››
-            previous: ‹‹
-          expose:
-            items_per_page: false
-            items_per_page_label: 'Items per page'
-            items_per_page_options: '5, 10, 25, 50'
-            items_per_page_options_all: false
-            items_per_page_options_all_label: '- All -'
-            offset: false
-            offset_label: Offset
+          items_per_page: 10
       filters:
         status:
           id: status
@@ -913,7 +899,7 @@ display:
         fields: false
         filters: false
         filter_groups: false
-      use_ajax: true
+      use_ajax: false
       display_description: null
       display_extenders: {  }
       block_hide_empty: true

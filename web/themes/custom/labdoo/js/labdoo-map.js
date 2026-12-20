@@ -107,7 +107,9 @@
           }
           else {
             var clustered = document.body.classList.contains('labdoo-next');
-            var map = L.map(el).setView([20, 0], clustered ? 0 : 2);
+            // A zoom-zero world is only 256px tall in the 400px school map.
+            var school = type === 'edoovillage';
+            var map = L.map(el).setView([20, 0], clustered ? (school ? 1 : 0) : 2);
             enableInteractions(map);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
               attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -165,7 +167,8 @@
                     })(point, position);
                   } else {
                     (function (location, coordinates) {
-                      var marker = L.marker(coordinates).bindPopup(function () {
+                      var markerOptions = school ? {alt: location.title || Drupal.t('Edoovillage')} : {};
+                      var marker = L.marker(coordinates, markerOptions).bindPopup(function () {
                         var link = document.createElement('a');
                         var target = (type === 'labdooer' || type === 'user') ? 'user/' : 'node/';
                         link.href = Drupal.url(target + location.id);
@@ -185,7 +188,14 @@
                   if (firstResponse) {
                     firstResponse = false;
                     var extent = supportsClusters && response.bounds ? L.latLngBounds(response.bounds) : bounds;
-                    if (extent.isValid()) map.fitBounds(extent, {padding: [50, 50], maxZoom: 15});
+                    if (extent.isValid()) {
+                      var padding = [50, 50];
+                      if (school && map.getBoundsZoom(extent, false, [100, 100]) < 1) {
+                        map.setView([0, extent.getCenter().lng], 1);
+                      } else {
+                        map.fitBounds(extent, {padding: padding, maxZoom: 15});
+                      }
+                    }
                   }
                 }
               }

@@ -34,6 +34,24 @@ use Drupal\Core\Url;
  * Implements hook_preprocess_menu().
  */
 function labdoo_common_preprocess_menu(array &$variables): void {
+  if (in_array($variables['menu_name'], ['footer-left', 'footer-middle'], TRUE)) {
+    // Match the migrated links by UUID, independent of their translated labels.
+    $pages = [
+      '4569a592-a4b0-4490-9af6-42b9ecdae407' => 'values-and-philosophy',
+      'b1d17442-5bae-46d6-8b23-9e373fbafd7e' => 'source-code-development-team',
+      '8e67c05a-66cd-4c5e-b0d3-afecf5dc2fe9' => 'glits-good-labdoo-habits',
+      '4c5dc62c-475c-4704-89b5-60a0012de598' => 'faq',
+      '1f7dd302-5117-4f18-ad89-477c3664d7f3' => 'terms-and-conditions',
+    ];
+    foreach ($pages as $uuid => $slug) {
+      $key = 'menu_link_content:' . $uuid;
+      if (isset($variables['items'][$key])) {
+        // These wiki aliases are currently available only in English.
+        $variables['items'][$key]['url'] = Url::fromUri('internal:/en/content/' . $slug);
+      }
+    }
+    return;
+  }
   if ($variables['menu_name'] !== 'footer-right') {
     return;
   }

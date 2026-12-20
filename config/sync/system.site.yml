@@ -8,7 +8,7 @@ slogan: ''
 page:
   403: /customerror/403
   404: /customerror/404
-  front: /content/edoovillages-dashboard
+  front: /content/dootronics-dashboard
 admin_compact_mode: false
 weight_select_max: 100
 default_langcode: en

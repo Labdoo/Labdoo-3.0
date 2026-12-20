@@ -50,12 +50,6 @@ display:
           separator: '، '
         body:
           separator: '، '
-      pager:
-        options:
-          expose:
-            items_per_page_label: 'العناصر لكل صفحة'
-            items_per_page_options_all_label: '- الجميع -'
-            offset_label: الإزاحة
   page_1:
     display_title: صفحة
     display_options:
