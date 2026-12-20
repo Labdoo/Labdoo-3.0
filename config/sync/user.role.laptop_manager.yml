@@ -6,6 +6,7 @@ dependencies:
     - node.type.dootronic
   module:
     - eu_cookie_compliance
+    - node
 id: laptop_manager
 label: 'Laptop Manager'
 weight: 10
