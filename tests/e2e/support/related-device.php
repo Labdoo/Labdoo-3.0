@@ -16,7 +16,8 @@ use Symfony\Component\HttpFoundation\Request;
 require __DIR__ . '/harden.php';
 
 $state = Settings::get('labdoo_e2e_state');
-$file = $state . '/related-device.json';
+$second = getenv('LABDOO_RELATED_SLOT') === 'second';
+$file = $state . ($second ? '/related-device-second.json' : '/related-device.json');
 $operation = getenv('LABDOO_RELATED_OP');
 $fixtures = json_decode(file_get_contents($state . '/integration-fixtures.json'), TRUE, 512, JSON_THROW_ON_ERROR);
 $repository = \Drupal::service('labdoo_dootronics.repository');
@@ -33,7 +34,8 @@ if ($operation === 'create' && !file_exists($file)) {
   $node->skip_geocoding_enqueue = TRUE;
   $node->skip_recompute_enqueue = TRUE;
   $node->skip_action_generation = TRUE;
-  $node->set('field_dootronic_status', 'S2');
+  $node->set('field_dootronic_status', $second ? 'S1' : 'S2');
+  $node->setOwnerId($fixtures['accounts']['basic']['id']);
   $node->set('field_manager', []);
   $node->set('field_locations', []);
   $node->save();

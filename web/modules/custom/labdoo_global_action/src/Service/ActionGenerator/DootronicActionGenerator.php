@@ -34,9 +34,8 @@ class DootronicActionGenerator extends AbstractActionGenerator implements Action
     NodeInterface $entity,
     NodeInterface $globalAction,
   ): void {
-    // Imported devices may have no coordinates. Their revisions still belong
-    // in the activity stream, even when there is no location to display.
-    if (!$this->isBulkUpdate() && !$this->preConditions($entity)) {
+    // Both import and school updates can involve devices without coordinates.
+    if (!$this->isBulkUpdate($entity) && !$this->preConditions($entity)) {
       return;
     }
 
@@ -63,8 +62,8 @@ class DootronicActionGenerator extends AbstractActionGenerator implements Action
       return;
     }
 
-    // Each successful bulk import needs one activity, even for metadata edits.
-    if ($this->isBulkUpdate()) {
+    // Each successful JSON import needs one activity, even for metadata edits.
+    if ($this->isJsonImport()) {
       $this->tagGlobalAction(
         $entity,
         $globalAction,
@@ -173,6 +172,20 @@ class DootronicActionGenerator extends AbstractActionGenerator implements Action
         $location
       );
     }
+    elseif (!empty($entity->labdoo_related_status_change)) {
+      // Preserve specific workflow messages and cover all other transitions.
+      $this->tagGlobalAction(
+        $entity,
+        $globalAction,
+        $city,
+        $country,
+        $countryCode,
+        'was updated',
+        'laptop-simple.png',
+        20,
+        $location
+      );
+    }
   }
 
   /**
@@ -191,8 +204,15 @@ class DootronicActionGenerator extends AbstractActionGenerator implements Action
   /**
    * Identifies updates submitted through the JSON importer.
    */
-  private function isBulkUpdate(): bool {
+  private function isJsonImport(): bool {
     return $this->routeMatch?->getRouteName() === 'labdoo_dootronics.update_dootronics';
+  }
+
+  /**
+   * Both bulk workflows attribute the activity to the current revision.
+   */
+  private function isBulkUpdate(NodeInterface $entity): bool {
+    return !empty($entity->labdoo_related_status_change) || $this->isJsonImport();
   }
 
   /**
@@ -246,7 +266,7 @@ class DootronicActionGenerator extends AbstractActionGenerator implements Action
 
     $actor = $entity->getOwnerId();
     $created = $entity->getCreatedTime();
-    if ($this->isBulkUpdate()) {
+    if ($this->isBulkUpdate($entity)) {
       $actor = $entity->getRevisionUserId();
       $created = $entity->getRevisionCreationTime();
       $globalAction->setOwnerId($actor);
@@ -265,8 +285,8 @@ class DootronicActionGenerator extends AbstractActionGenerator implements Action
       $created,
       $entity->get('changed')->value
     );
-    // Two consecutive imports of the same device can share a title and city.
-    if ($this->isBulkUpdate()) {
+    // Distinct bulk revisions can share a title and city.
+    if ($this->isBulkUpdate($entity)) {
       $globalAction->set('field_stream_it', TRUE);
     }
   }

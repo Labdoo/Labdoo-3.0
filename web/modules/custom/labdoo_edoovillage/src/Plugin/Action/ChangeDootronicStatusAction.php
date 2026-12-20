@@ -10,6 +10,7 @@ use Drupal\Core\Action\ConfigurableActionBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\labdoo_common\Utility\EntityMetadata;
 use Drupal\labdoo_dootronics\Service\Repository\DootronicRepositoryInterface;
 use Drupal\labdoo_edoovillage\Service\Permission\DootronicPermissionChecker;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -168,7 +169,14 @@ class ChangeDootronicStatusAction extends ConfigurableActionBase implements Cont
       $entity->setRevisionUserId($this->currentUser->id());
       $entity->setRevisionCreationTime($this->time->getRequestTime());
       $entity->setRevisionLogMessage((string) $this->t('Change dootronic status'));
-      $entity->save();
+      // VBO may save on a batch route. Scope the activity context to this save.
+      EntityMetadata::set($entity, 'labdoo_related_status_change', TRUE);
+      try {
+        $entity->save();
+      }
+      finally {
+        EntityMetadata::set($entity, 'labdoo_related_status_change', NULL);
+      }
     }
   }
 
