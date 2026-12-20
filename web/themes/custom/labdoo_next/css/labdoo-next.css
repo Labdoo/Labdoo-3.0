@@ -435,7 +435,7 @@ body.labdoo-next {
   align-items: start;
 }
 .labdoo-next .ldn-layout--sidebar {
-  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-columns: 285px minmax(0, 1fr);
   grid-template-areas: "sidebar content";
 }
 .labdoo-next .ldn-main {
@@ -968,7 +968,6 @@ body.labdoo-next {
     width: calc(100% - 40px);
 }
   .labdoo-next .ldn-layout--sidebar {
-    grid-template-columns: 240px minmax(0, 1fr);
     gap: 20px;
 }
   .labdoo-next .ldn-header__inner {

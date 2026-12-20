@@ -1,5 +1,26 @@
 import { test, expect, goto, fixtures } from './helpers';
 
+test('sidebar keeps at least 285px beside content and stacks on narrow screens @responsive', async ({ page }, info) => {
+  await goto(page, '/en/content/dootronics-dashboard', info);
+  const layout = page.locator('.ldn-layout--sidebar');
+  await expect(layout).toBeVisible();
+  for (const width of info.project.name === 'mobile' ? [390, 320] : [1440, 1100, 801, 800]) {
+    await page.setViewportSize({ width, height: 900 });
+    const side = (await layout.locator('.ldn-sidebar').boundingBox())!;
+    const main = (await layout.locator('.ldn-main').boundingBox())!;
+    if (width > 800) {
+      expect.soft(side.width, `sidebar at ${width}px`).toBeGreaterThanOrEqual(285);
+      expect(side.x + side.width).toBeLessThanOrEqual(main.x);
+    }
+    else {
+      expect(side.width).toBeCloseTo(main.width, 0);
+      expect(side.y).toBeGreaterThanOrEqual(main.y + main.height);
+    }
+    expect(side.x + side.width).toBeLessThanOrEqual(width);
+    expect(main.x + main.width).toBeLessThanOrEqual(width);
+  }
+});
+
 for (const target of ['Laptop Main', 'School', 'Hub Alpha', 'dootronics-dashboard', 'edoovillages-dashboard', 'dootrips-dashboard', 'hubs-dashboard']) {
   test(`desktop main and sidebar panels share a top edge (${target})`, async ({ page }, info) => {
     const path = target.endsWith('-dashboard') ? `/en/content/${target}` : `/en/node/${fixtures(info).nodes[target].id}`;
