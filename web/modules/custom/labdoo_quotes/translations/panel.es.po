@@ -1,0 +1,95 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Labdoo education quotes\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgctxt "Labdoo education quotes"
+msgid "Education quotes"
+msgstr "Frases inspiradoras"
+
+msgctxt "Labdoo education quotes"
+msgid "Manage the quotes displayed in the site header."
+msgstr "Gestiona las frases que se muestran en la cabecera del sitio."
+
+msgctxt "Labdoo education quotes"
+msgid "Delete quote"
+msgstr "Eliminar frase"
+
+msgctxt "Labdoo education quotes"
+msgid "Edit quote"
+msgstr "Editar frase"
+
+msgctxt "Labdoo education quotes"
+msgid "Add a quote"
+msgstr "Añadir una frase"
+
+msgctxt "Labdoo education quotes"
+msgid "Other languages"
+msgstr "Otros idiomas"
+
+msgctxt "Labdoo education quotes"
+msgid "The quote appears only in languages with a translation."
+msgstr "La frase solo aparecerá en los idiomas en los que tenga texto."
+
+msgctxt "Labdoo education quotes"
+msgid "Quote (@language)"
+msgstr "Frase (@language)"
+
+msgctxt "Labdoo education quotes"
+msgid "Enter plain text without surrounding quotation marks."
+msgstr "Escribe la frase sin comillas ni formato."
+
+msgctxt "Labdoo education quotes"
+msgid "Source URL"
+msgstr "URL de la fuente"
+
+msgctxt "Labdoo education quotes"
+msgid "Link to the original work or speech using HTTPS."
+msgstr "Incluye un enlace HTTPS a la obra o al discurso original."
+
+msgctxt "Labdoo education quotes"
+msgid "Include in the header rotation"
+msgstr "Mostrar en la cabecera"
+
+msgctxt "Labdoo education quotes"
+msgid "Save quote"
+msgstr "Guardar frase"
+
+msgctxt "Labdoo education quotes"
+msgid "Site quotes"
+msgstr "Frases del sitio"
+
+msgctxt "Labdoo education quotes"
+msgid "Quote"
+msgstr "Frase"
+
+msgctxt "Labdoo education quotes"
+msgid "No quotes have been added yet."
+msgstr "Todavía no hay frases."
+
+msgctxt "Labdoo education quotes"
+msgid "Enter an HTTPS source URL without login details."
+msgstr "Introduce una URL HTTPS de la fuente sin datos de acceso."
+
+msgctxt "Labdoo education quotes"
+msgid "Enter an author."
+msgstr "Indica el autor o la autora."
+
+msgctxt "Labdoo education quotes"
+msgid "Enter a quote in at least one language."
+msgstr "Escribe la frase en al menos un idioma."
+
+msgctxt "Labdoo education quotes"
+msgid "Quote saved."
+msgstr "Frase guardada."
+
+msgctxt "Labdoo education quotes"
+msgid "Delete “@quote” and all its translations?"
+msgstr "¿Quieres eliminar «@quote» y todas sus traducciones?"
+
+msgctxt "Labdoo education quotes"
+msgid "Quote deleted."
+msgstr "Frase eliminada."

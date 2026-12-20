@@ -10,3 +10,24 @@ labdoo_quotes.random:
   methods: [GET]
   options:
     no_cache: TRUE
+
+labdoo_quotes.manage:
+  path: '/admin/content/education-quotes/{quote_id}'
+  defaults:
+    _form: '\Drupal\labdoo_quotes\Form\QuoteForm'
+    _title_context: 'Labdoo education quotes'
+    _title: 'Education quotes'
+    quote_id: 'new'
+  requirements:
+    _role: 'site_builder+administrator'
+    quote_id: '[a-z0-9_-]+'
+
+labdoo_quotes.delete:
+  path: '/admin/content/education-quotes/{quote_id}/delete'
+  defaults:
+    _form: '\Drupal\labdoo_quotes\Form\DeleteQuoteForm'
+    _title_context: 'Labdoo education quotes'
+    _title: 'Delete quote'
+  requirements:
+    _role: 'site_builder+administrator'
+    quote_id: '[a-z0-9_-]+'

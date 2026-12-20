@@ -6,11 +6,34 @@ El módulo sustituye la cita fija de Labdoo Next y ofrece el bloque reutilizable
 zh-hans y zh-hant. Las traducciones son propias del proyecto; no se presentan
 como traducciones oficiales de las obras.
 
+## Managing quotes
+
+Site builders and administrators can follow **Education quotes** from a user
+profile or open `/admin/content/education-quotes`. Every quote supports the
+same edit, translation, publication and confirmed deletion actions. Use plain
+text and an HTTPS source. A quote only appears in languages with text. Clearing
+the publication checkbox temporarily hides all its translations. If none are
+published in a language, the header omits the widget and the JSON endpoint
+returns a null quote.
+
+The six defaults come from `quotes.json` and the project's interface
+translations. Site edits and new entries live in Drupal's
+`labdoo_quotes.custom` key/value collection, outside configuration sync. The
+first edit of a default saves its current translations. Deleting a default
+leaves a marker so that subsequent releases do not reintroduce it. Back up
+the site database to retain these decisions. Each change invalidates the
+`labdoo_quotes:custom` cache tag.
+
+On an existing installation, rebuild caches after the code update. Import
+only the Spanish editorial interface strings with
+`vendor/bin/drush php:eval '\Drupal::service("labdoo_quotes.importer")->import(["es"], TRUE);'`.
+New installations import the panel strings with the bundled catalogs.
+
 ## Loading and caching
 
 The language-cacheable HTML contains a translated fallback and a safely
 JSON-encoded
-catalog of the six translated choices. The early head script prepares the
+catalog of the published choices for the current language. The early head script prepares the
 catalog;
 the inlined quote observer chooses and displays one as soon as its markup is
 complete.

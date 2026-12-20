@@ -27,7 +27,7 @@ final class TranslationImporter {
   /**
    * Imports translations while preserving installed plural rules.
    */
-  public function import(?array $langcodes = NULL): array {
+  public function import(?array $langcodes = NULL, bool $panelOnly = FALSE): array {
     if (!$this->lock->acquire('labdoo_quotes.import', 60)) {
       throw new \RuntimeException('A quote translation import is already running.');
     }
@@ -36,14 +36,15 @@ final class TranslationImporter {
     try {
       $installed = $this->languages->getLanguages();
       foreach ($langcodes ?? array_keys($installed) as $langcode) {
-        $uri = DRUPAL_ROOT . '/' . $this->modules->getPath('labdoo_quotes') . '/translations/labdoo_quotes.' . $langcode . '.po';
-        if ($langcode === 'en' || !isset($installed[$langcode]) || !is_file($uri)) {
+        $folder = DRUPAL_ROOT . '/' . $this->modules->getPath('labdoo_quotes') . '/translations/';
+        $files = [$folder . 'panel.' . $langcode . '.po'];
+        if (!$panelOnly) {
+          $files[] = $folder . 'labdoo_quotes.' . $langcode . '.po';
+        }
+        $files = array_filter($files, 'is_file');
+        if ($langcode === 'en' || !isset($installed[$langcode]) || !$files) {
           continue;
         }
-        $reader = new PoStreamReader();
-        $reader->setURI($uri);
-        $reader->setLangcode($langcode);
-        $reader->open();
         $writer = new PoDatabaseWriter();
         $writer->setLangcode($langcode);
         $writer->setOptions([
@@ -53,16 +54,22 @@ final class TranslationImporter {
         // Do not pass the PO header to the database writer: even an absent
         // Plural-Forms header gets a default in Drupal's PO reader. This module
         // owns singular quote strings only, never site-wide plural formulas.
-        try {
-          while ($item = $reader->readItem()) {
-            if ($item->isPlural() || $item->getContext() !== QuoteCatalog::CONTEXT) {
-              throw new \RuntimeException('Unexpected string in education quote catalog.');
+        foreach ($files as $uri) {
+          $reader = new PoStreamReader();
+          $reader->setURI($uri);
+          $reader->setLangcode($langcode);
+          $reader->open();
+          try {
+            while ($item = $reader->readItem()) {
+              if ($item->isPlural() || $item->getContext() !== QuoteCatalog::CONTEXT) {
+                throw new \RuntimeException('Unexpected string in education quote catalog.');
+              }
+              $writer->writeItem($item);
             }
-            $writer->writeItem($item);
           }
-        }
-        finally {
-          $reader->close();
+          finally {
+            $reader->close();
+          }
         }
         $report = $writer->getReport();
         $reports[$langcode] = $report;

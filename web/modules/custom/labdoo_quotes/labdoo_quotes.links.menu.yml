@@ -1,0 +1,7 @@
+labdoo_quotes.manage:
+  title: 'Education quotes'
+  title_context: 'Labdoo education quotes'
+  description: 'Manage the quotes displayed in the site header.'
+  description_context: 'Labdoo education quotes'
+  parent: system.admin_content
+  route_name: labdoo_quotes.manage
