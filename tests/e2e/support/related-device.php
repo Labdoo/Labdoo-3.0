@@ -34,6 +34,8 @@ if ($operation === 'create' && !file_exists($file)) {
   $node->skip_recompute_enqueue = TRUE;
   $node->skip_action_generation = TRUE;
   $node->set('field_dootronic_status', 'S2');
+  $node->set('field_manager', []);
+  $node->set('field_locations', []);
   $node->save();
   file_put_contents($file, json_encode([$node->id(), $node->uuid()], JSON_THROW_ON_ERROR));
   $school = $fixtures['nodes']['School']['id'];
@@ -50,6 +52,8 @@ if ($operation === 'create' && !file_exists($file)) {
     }
   }
   $result = [
+    'id' => $node->id(),
+    'vid' => $node->getRevisionId(),
     'title' => $node->label(),
     'previous' => $repository->getPreviousDootronicByTitle($node->label()),
     'access' => $access,
@@ -61,7 +65,12 @@ elseif (in_array($operation, ['read', 'cleanup'], TRUE) && file_exists($file)) {
   if (!$node || $node->uuid() !== $uuid || $node->bundle() !== 'dootronic') {
     throw new RuntimeException('Unexpected related device fixture.');
   }
-  $result = ['status' => $node->get('field_dootronic_status')->value];
+  $result = [
+    'status' => $node->get('field_dootronic_status')->value,
+    'vid' => $node->getRevisionId(),
+    'author' => (int) $node->getRevisionUserId(),
+    'located' => !$node->get('field_locations')->isEmpty(),
+  ];
   if ($operation === 'cleanup') {
     $node->delete();
     unlink($file);

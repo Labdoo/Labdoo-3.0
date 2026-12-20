@@ -34,7 +34,9 @@ class DootronicActionGenerator extends AbstractActionGenerator implements Action
     NodeInterface $entity,
     NodeInterface $globalAction,
   ): void {
-    if (!$this->preConditions($entity)) {
+    // Imported devices may have no coordinates. Their revisions still belong
+    // in the activity stream, even when there is no location to display.
+    if (!$this->isBulkUpdate() && !$this->preConditions($entity)) {
       return;
     }
 
@@ -62,7 +64,7 @@ class DootronicActionGenerator extends AbstractActionGenerator implements Action
     }
 
     // Each successful bulk import needs one activity, even for metadata edits.
-    if ($this->routeMatch?->getRouteName() === 'labdoo_dootronics.update_dootronics') {
+    if ($this->isBulkUpdate()) {
       $this->tagGlobalAction(
         $entity,
         $globalAction,
@@ -187,6 +189,13 @@ class DootronicActionGenerator extends AbstractActionGenerator implements Action
   }
 
   /**
+   * Identifies updates submitted through the JSON importer.
+   */
+  private function isBulkUpdate(): bool {
+    return $this->routeMatch?->getRouteName() === 'labdoo_dootronics.update_dootronics';
+  }
+
+  /**
    * Tags a global action.
    *
    * @param \Drupal\node\NodeInterface $entity
@@ -222,13 +231,11 @@ class DootronicActionGenerator extends AbstractActionGenerator implements Action
     int $pictureWidth,
     $location,
   ): void {
-    $title = sprintf(
-      'Laptop %s %s in %s, %s',
-      $entity->label(),
-      $action,
-      $city ?? '',
-      $country
-    );
+    $title = sprintf('Laptop %s %s', $entity->label(), $action);
+    $place = implode(', ', array_filter([$city, $countryCode !== '' ? $country : '']));
+    if ($place !== '') {
+      $title .= ' in ' . $place;
+    }
 
     $body = $this->buildActionBody(
       (int) $entity->id(),
@@ -239,7 +246,7 @@ class DootronicActionGenerator extends AbstractActionGenerator implements Action
 
     $actor = $entity->getOwnerId();
     $created = $entity->getCreatedTime();
-    if ($this->routeMatch?->getRouteName() === 'labdoo_dootronics.update_dootronics') {
+    if ($this->isBulkUpdate()) {
       $actor = $entity->getRevisionUserId();
       $created = $entity->getRevisionCreationTime();
       $globalAction->setOwnerId($actor);
@@ -258,6 +265,10 @@ class DootronicActionGenerator extends AbstractActionGenerator implements Action
       $created,
       $entity->get('changed')->value
     );
+    // Two consecutive imports of the same device can share a title and city.
+    if ($this->isBulkUpdate()) {
+      $globalAction->set('field_stream_it', TRUE);
+    }
   }
 
 }

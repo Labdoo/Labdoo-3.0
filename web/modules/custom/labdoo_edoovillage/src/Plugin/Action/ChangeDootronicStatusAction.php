@@ -2,6 +2,7 @@
 
 namespace Drupal\labdoo_edoovillage\Plugin\Action;
 
+use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Access\AccessResult;
 use Drupal\node\NodeInterface;
 use Drupal\views\ViewExecutable;
@@ -82,6 +83,8 @@ class ChangeDootronicStatusAction extends ConfigurableActionBase implements Cont
    *   The dootronic repository service.
    * @param \Drupal\Core\Session\AccountInterface $current_user
    *   The current user.
+   * @param \Drupal\Component\Datetime\TimeInterface $time
+   *   The request clock for revision timestamps.
    */
   public function __construct(
     array $configuration,
@@ -90,6 +93,7 @@ class ChangeDootronicStatusAction extends ConfigurableActionBase implements Cont
     DootronicPermissionChecker $permission_checker,
     DootronicRepositoryInterface $dootronic_repository,
     AccountInterface $current_user,
+    protected TimeInterface $time,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
     $this->permissionChecker = $permission_checker;
@@ -112,7 +116,8 @@ class ChangeDootronicStatusAction extends ConfigurableActionBase implements Cont
       $plugin_definition,
       $container->get('labdoo_edoovillage.permission.dootronic'),
       $container->get('labdoo_dootronics.repository'),
-      $container->get('current_user')
+      $container->get('current_user'),
+      $container->get('datetime.time')
     );
   }
 
@@ -157,8 +162,12 @@ class ChangeDootronicStatusAction extends ConfigurableActionBase implements Cont
    * {@inheritdoc}
    */
   public function execute($entity = NULL) {
-    if ($entity && $entity->hasField('field_dootronic_status')) {
+    if ($entity instanceof NodeInterface && $entity->bundle() === 'dootronic' && $entity->get('field_dootronic_status')->value !== $this->configuration['status']) {
       $entity->set('field_dootronic_status', $this->configuration['status']);
+      $entity->setNewRevision(TRUE);
+      $entity->setRevisionUserId($this->currentUser->id());
+      $entity->setRevisionCreationTime($this->time->getRequestTime());
+      $entity->setRevisionLogMessage((string) $this->t('Change dootronic status'));
       $entity->save();
     }
   }
