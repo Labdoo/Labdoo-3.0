@@ -1,4 +1,29 @@
 (function ($, Drupal, once) {
+  const world = [[-90, -180], [90, 180]];
+
+  function worldZoom(container) {
+    // At zoom zero Web Mercator fits the whole world into a 256px square.
+    // Allow one pixel per edge for Leaflet's rounded tile origins.
+    const size = Math.max(container.clientWidth, container.clientHeight) + 2;
+    // Use binary fractions so zooming in and out returns exactly to the limit.
+    return Math.max(0, Math.ceil(Math.log2(size / 256) * 256) / 256);
+  }
+
+  function createMap(container, zoom) {
+    const minimum = worldZoom(container);
+    const map = L.map(container, {
+      minZoom: minimum,
+      zoomSnap: 0,
+      maxBounds: world,
+    }).setView([20, 0], zoom ?? minimum);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      noWrap: true,
+      bounds: world,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    return map;
+  }
+
   Drupal.behaviors.labdooMap = {
     attach: function (context, settings) {
       const target = context.matches?.('.labdoo-map-container') ? [context] : '.labdoo-map-container';
@@ -70,10 +95,7 @@
 
               if (!map && checkCount === 1) {
                 if (!$container.hasClass('leaflet-container')) {
-                  map = L.map(el).setView([20, 0], 2);
-                  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                  }).addTo(map);
+                  map = createMap(el, 2);
                 }
               }
 
@@ -107,14 +129,9 @@
           }
           else {
             var clustered = document.body.classList.contains('labdoo-next');
-            // A zoom-zero world is only 256px tall in the 400px school map.
             var school = type === 'edoovillage';
-            var map = L.map(el).setView([20, 0], clustered ? (school ? 1 : 0) : 2);
+            var map = createMap(el, clustered ? undefined : 2);
             enableInteractions(map);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-              attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            }).addTo(map);
-            setTimeout(function () { map.invalidateSize(); }, 200);
 
             var supportsClusters = false;
             var firstResponse = true;
@@ -167,7 +184,7 @@
                     })(point, position);
                   } else {
                     (function (location, coordinates) {
-                      var markerOptions = school ? {alt: location.title || Drupal.t('Edoovillage')} : {};
+                      var markerOptions = {alt: location.title || (school ? Drupal.t('Edoovillage') : String(location.id))};
                       var marker = L.marker(coordinates, markerOptions).bindPopup(function () {
                         var link = document.createElement('a');
                         var target = (type === 'labdooer' || type === 'user') ? 'user/' : 'node/';
@@ -183,18 +200,17 @@
                   setTimeout(createChunk, 0);
                 } else {
                   map.addLayer(localMarkers);
+                  // MarkerCluster 1.5.3 rounds down the root level when building
+                  // its tree, but uses the exact minimum when drawing singles.
+                  localMarkers._topClusterLevel._zoom = map.getMinZoom() - 1;
                   localMarkers.addLayers(queue);
                   if (!queue.length) ready(current);
                   if (firstResponse) {
                     firstResponse = false;
                     var extent = supportsClusters && response.bounds ? L.latLngBounds(response.bounds) : bounds;
                     if (extent.isValid()) {
-                      var padding = [50, 50];
-                      if (school && map.getBoundsZoom(extent, false, [100, 100]) < 1) {
-                        map.setView([0, extent.getCenter().lng], 1);
-                      } else {
-                        map.fitBounds(extent, {padding: padding, maxZoom: 15});
-                      }
+                      // Leave room for the zoom controls above the westernmost pins.
+                      map.fitBounds(extent, {paddingTopLeft: [50, 90], paddingBottomRight: [50, 50], maxZoom: 15});
                     }
                   }
                 }
@@ -206,7 +222,7 @@
               var url = new URL(apiUrl);
               if (clustered) {
                 url.searchParams.set('_map', 'clusters');
-                url.searchParams.set('zoom', String(Math.min(18, map.getZoom())));
+                url.searchParams.set('zoom', String(Math.min(18, Math.round(map.getZoom()))));
                 if (!firstResponse) {
                   var bounds = map.getBounds();
                   if (bounds.getEast() - bounds.getWest() < 360) {
@@ -246,6 +262,28 @@
         function enableInteractions(map) {
           if (map._labdooInteractionsEnabled) return;
           map._labdooInteractionsEnabled = true;
+
+          // Track the container itself when the chart beside the map is toggled.
+          const canvas = map.getContainer();
+          map.options.zoomSnap = 0;
+          map.options.maxBoundsViscosity = 1;
+          map.setMaxBounds(world);
+          function updateMinimum() {
+            if (!canvas.clientWidth || !canvas.clientHeight) return;
+            const atMinimum = map.getZoom() === map.getMinZoom();
+            const minimum = worldZoom(canvas);
+            map.setMinZoom(minimum);
+            if (atMinimum && map.getZoom() > minimum) {
+              map.setZoom(minimum, {animate: false});
+            }
+          }
+          updateMinimum();
+          map.on('resize', updateMinimum);
+          if ('ResizeObserver' in window) {
+            const observer = new ResizeObserver(() => map.invalidateSize());
+            observer.observe(canvas);
+            map.on('unload', () => observer.disconnect());
+          }
 
           forceInteractions(map);
 
@@ -373,7 +411,15 @@
               }
 
               trajectoryMarkers.addTo(map);
-              map.fitBounds(trajectoryMarkers.getBounds(), {padding: [50, 50], maxZoom: 15});
+              // Leaflet ignores fitBounds during the provider's initial zoom.
+              function fitTrajectory() {
+                map.fitBounds(trajectoryMarkers.getBounds(), {padding: [50, 50], maxZoom: 15});
+              }
+              if (map.getPane('mapPane').classList.contains('leaflet-zoom-anim')) {
+                map.once('zoomend', fitTrajectory);
+              } else {
+                fitTrajectory();
+              }
             }
           });
         }

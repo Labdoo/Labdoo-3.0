@@ -78,7 +78,7 @@ class LabdooMapBlock extends BlockBase implements ContainerFactoryPluginInterfac
       'id' => 'map-' . $type,
       'class' => ['labdoo-map-container'],
       'data-labdoo-map-type' => $type,
-      'style' => 'height: 400px; width: 100%;',
+      'style' => 'width: 100%; height: auto; aspect-ratio: 1; max-height: 400px;',
     ];
 
     // If we are on a node page, add the NID to the attributes.
