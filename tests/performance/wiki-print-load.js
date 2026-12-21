@@ -26,6 +26,8 @@ export function setup() {
 }
 
 const requests = [
+  ['/de/wiki/book/export/html/12?scope=page', body => body.includes('Information für Edoovillages (Schulen)') && (body.match(/<article>/g) || []).length === 1],
+  ['/de/wiki/book/export/html/12?scope=chapter', body => body.includes('Information für Edoovillages (Schulen)') && (body.match(/<article>/g) || []).length > 1],
   ['/en/wiki?langcode_1=de', body => body.includes('/de/content/information-fuer-edoovillages-schulen')],
   ['/de/wiki/book/export/html/12', body => body.includes('Information für Edoovillages (Schulen)') && (body.match(/<article>/g) || []).length > 1],
   ['/en/content/labdooorg-deutschland', body => body.includes('<strong>Die o.a.') && body.includes('class="branches"')],

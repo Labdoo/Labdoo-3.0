@@ -118,16 +118,16 @@ class MiniWikiTreeManager {
   }
 
   /**
-   * Builds a readable book hierarchy with one query per level.
+   * Builds the accessible book, current subtree or single page.
    */
-  public function getContents(ContentEntityInterface $current, CacheableMetadata $cache, bool $print = FALSE): array {
+  public function getContents(ContentEntityInterface $current, CacheableMetadata $cache, bool $print = FALSE, string $scope = 'book'): array {
     $langcode = $this->languageManager->getCurrentLanguage()->getId();
     $storage = $this->entityTypeManager->getStorage('mini_wiki_page');
     $cache->addCacheTags($storage->getEntityType()->getListCacheTags());
     $cache->addCacheContexts(['languages:language_interface']);
     $root = $current;
     $seen = [];
-    while ($parent = $root->get('parent')->entity) {
+    while ($scope === 'book' && ($parent = $root->get('parent')->entity)) {
       $seen[$root->id()] = TRUE;
       if (isset($seen[$parent->id()])) {
         break;
@@ -148,7 +148,7 @@ class MiniWikiTreeManager {
     $cache->addCacheableDependency($root);
     $pages = [$root->id() => $root];
     $children = [];
-    $level = [$root->id()];
+    $level = $scope === 'page' ? [] : [$root->id()];
     while ($level) {
       $ids = $storage->getQuery()->accessCheck(TRUE)
         ->condition('langcode', $langcode)

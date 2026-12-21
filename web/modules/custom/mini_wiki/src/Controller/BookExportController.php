@@ -12,6 +12,7 @@ use Drupal\Core\Render\RendererInterface;
 use Drupal\mini_wiki\MiniWikiPageInterface;
 use Drupal\mini_wiki\Service\MiniWikiTreeManager;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -40,21 +41,25 @@ final class BookExportController implements ContainerInjectionInterface {
   }
 
   /**
-   * Exports the whole accessible book, including when opened from a chapter.
+   * Exports the accessible book, current chapter or current page.
    */
-  public function export(MiniWikiPageInterface $mini_wiki_page): CacheableResponse {
+  public function export(MiniWikiPageInterface $mini_wiki_page, Request $request): CacheableResponse {
     $langcode = $this->languages->getCurrentLanguage()->getId();
     if (!$mini_wiki_page->hasTranslation($langcode)) {
       throw new NotFoundHttpException();
     }
     $page = $mini_wiki_page->getTranslation($langcode);
     $cache = new CacheableMetadata();
-    $cache->addCacheContexts(['user.permissions', 'languages:language_content']);
-    $contents = $this->tree->getContents($page, $cache, TRUE);
+    $cache->addCacheContexts(['user.permissions', 'languages:language_content', 'url.query_args:scope']);
+    $scope = $request->query->get('scope', 'book');
+    if (!in_array($scope, ['book', 'chapter', 'page'], TRUE)) {
+      throw new NotFoundHttpException();
+    }
+    $contents = $this->tree->getContents($page, $cache, TRUE, $scope);
     $build = [
       '#theme' => 'book_export_html__mini_wiki',
       '#title' => $contents[0]['title'],
-      '#contents' => $contents,
+      '#contents' => ['pages' => $contents, 'scope' => $scope],
       '#depth' => 1,
     ];
     $cache->applyTo($build);

@@ -23,8 +23,24 @@
       img { height: auto; }
       .labdoo-video-embed iframe { width: 100%; height: auto; aspect-ratio: 16 / 9; }
       h1, h2, h3 { break-after: avoid; }
-      @media print { body { margin: 0; padding: 0; max-width: none; } }
+      nav { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; border-bottom: 1px solid; padding-bottom: 1rem; }
+      nav [aria-current] { color: inherit; font-weight: bold; text-decoration: none; }
+      @media print {
+        body { margin: 0; padding: 0; max-width: none; }
+        nav { display: none; }
+      }
     </style>
   </head>
-  <body>{{ _self.chapters(contents) }}</body>
+  <body>
+    <nav aria-label="{{ 'Printer-friendly version'|t }}">
+      {% for scope, label in {
+        book: 'Whole book'|t,
+        chapter: 'This chapter and its subpages'|t,
+        page: 'This page only'|t
+      } %}
+        <a href="?scope={{ scope }}"{% if scope == contents.scope %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <main>{{ _self.chapters(contents.pages) }}</main>
+  </body>
 </html>
