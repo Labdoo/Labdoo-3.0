@@ -1,7 +1,0 @@
-labdoo_quotes.manage:
-  title: 'Education quotes'
-  title_context: 'Labdoo education quotes'
-  route_name: labdoo_quotes.manage
-  appears_on:
-    - entity.user.canonical
-  weight: 20

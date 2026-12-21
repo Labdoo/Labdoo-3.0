@@ -8,3 +8,8 @@ labdoo_common.admin_dashboard:
   route_name: system.admin
   menu_name: main
   weight: 99
+labdoo_common.translations_main:
+  title: 'AI translations'
+  route_name: labdoo_common.translations
+  menu_name: main
+  weight: 98

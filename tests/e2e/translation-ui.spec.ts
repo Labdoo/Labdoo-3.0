@@ -15,9 +15,9 @@ async function fixture(op: string, id = ''): Promise<any> {
   return result ? JSON.parse(result.slice(7)) : {};
 }
 
-async function reviewEstimate(page: Page) {
-  await page.getByRole('button', { name: 'Estimate cost', exact: true }).click();
-  await expect(page.getByRole('table', { name: 'Estimated usage and cost', exact: true })).toBeVisible();
+async function reviewEstimate(page: Page, spanish = false) {
+  await page.getByRole('button', { name: spanish ? 'Estimar coste' : 'Estimate cost', exact: true }).click();
+  await expect(page.getByRole('table', { name: spanish ? 'Uso y coste estimados' : 'Estimated usage and cost', exact: true })).toBeVisible();
   await page.locator('input[name="confirm_estimate"]').check();
 }
 
@@ -28,14 +28,18 @@ test.describe('administrative translation jobs', () => {
 
   test('cost review counts selected work without calling an agent @responsive', async ({ page }, info) => {
     test.setTimeout(120000);
+    await goto(page, '/es' + route + '/models', info);
+    const models = page.locator('main table').filter({ hasText: 'Simulated translator' });
+    await expect(models).toContainText('test-model');
+    await expect(page.locator('main')).not.toContainText('translation-ui-fixture');
     await goto(page, '/es' + route, info);
     await page.locator('input[name="languages[es]"]').check();
     await page.locator('input[name="languages[fr]"]').check();
     await page.locator('select[name="agent"]').selectOption('fixture', { force: true });
     await expect(page.locator('select[name="model"] option[value="test-model"]')).toHaveCount(1);
     await page.locator('select[name="model"]').selectOption('test-model', { force: true });
-    await expect(page.getByRole('button', { name: 'Start translation', exact: true })).toBeDisabled();
-    await page.getByRole('button', { name: 'Estimate cost', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Iniciar traducción', exact: true })).toBeDisabled();
+    await page.getByRole('button', { name: 'Estimar coste', exact: true }).click();
     const review = page.locator('[data-translation-estimate]');
     await expect(review).toContainText('USD');
     await expect(review).toContainText('2026-11-19');
@@ -46,14 +50,14 @@ test.describe('administrative translation jobs', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2)).toBe(true);
     expect((await fixture('inspect')).calls).toBe(0);
     expect((await fixture('inspect')).queue).toBe(0);
-    await page.getByRole('button', { name: 'Start translation', exact: true }).click();
-    await expect(page.getByText('Review and confirm the estimated usage and billing information before starting.', { exact: true }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Iniciar traducción', exact: true }).click();
+    await expect(page.getByText('Revisa y confirma el uso estimado y la información de facturación antes de empezar.', { exact: true }).first()).toBeVisible();
     expect((await fixture('inspect')).queue).toBe(0);
     await page.locator('select[name="model"]').selectOption('', { force: true });
-    await expect(page.getByRole('button', { name: 'Start translation', exact: true })).toBeDisabled();
-    await page.getByRole('button', { name: 'Estimate cost', exact: true }).click();
-    await expect(page.locator('[data-translation-estimate]')).toContainText('monetary cost cannot be estimated');
-    await expect(page.getByRole('table', { name: 'Estimated usage and cost', exact: true })).toContainText('No disponible');
+    await expect(page.getByRole('button', { name: 'Iniciar traducción', exact: true })).toBeDisabled();
+    await page.getByRole('button', { name: 'Estimar coste', exact: true }).click();
+    await expect(page.locator('[data-translation-estimate]')).toContainText('No se puede estimar el coste monetario');
+    await expect(page.getByRole('table', { name: 'Uso y coste estimados', exact: true })).toContainText('No disponible');
     expect((await fixture('inspect')).calls).toBe(0);
     expect((await fixture('inspect')).translations).toEqual({});
   });
@@ -159,8 +163,8 @@ test.describe('administrative translation jobs', () => {
     await page.locator('input[name="languages[es]"]').check();
     await page.locator('select[name="agent"]').selectOption('fixture', { force: true });
     await expect(page.locator('select[name="model"] option[value="test-model"]')).toHaveCount(1);
-    await reviewEstimate(page);
-    await page.getByRole('button', { name: 'Start translation', exact: true }).click();
+    await reviewEstimate(page, true);
+    await page.getByRole('button', { name: 'Iniciar traducción', exact: true }).click();
     await expect(page.locator('[data-translation-job]')).toHaveAttribute('data-translation-job', 'queued');
     const id = new URL(page.url()).pathname.split('/').pop()!;
     await fixture('step');
@@ -170,13 +174,13 @@ test.describe('administrative translation jobs', () => {
     await fixture('fail');
     expect((await fixture('step')).calls).toBe(2);
     await expect(page.locator('[data-translation-job]')).toHaveAttribute('data-translation-job', 'failed');
-    await expect(page.getByRole('alert')).toContainText('Completed batches are preserved');
+    await expect(page.getByRole('alert')).toContainText('Se conservan los lotes completados');
     await fixture('clear-failure');
-    await page.getByRole('link', { name: 'Retry unfinished work', exact: true }).click();
+    await page.getByRole('link', { name: 'Reintentar las tareas pendientes', exact: true }).click();
     await page.locator('form#labdoo-translation-action [type="submit"]').click();
     expect((await fixture('drain')).calls).toBe(3);
     await expect(page.locator('[data-translation-job]')).toHaveAttribute('data-translation-job', 'review');
-    const download = await page.getByRole('link', { name: 'Download es PO', exact: true }).getAttribute('href');
+    const download = await page.getByRole('link', { name: 'Descargar el archivo PO de es', exact: true }).getAttribute('href');
     await fixture('tamper', id);
     expect((await page.request.get(download!)).status()).toBe(409);
     expect((await page.request.get('/es' + route + '/' + id + '/import/es')).status()).toBe(409);

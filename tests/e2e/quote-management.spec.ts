@@ -35,7 +35,8 @@ test.describe('Site builder quote management', () => {
     builder('grant');
     try {
       await goto(page, '/en/user/' + fixtures(info).accounts.basic.id, info);
-      await page.locator('a[href$="' + panel + '"]').first().click();
+      await expect(page.locator('.action-links a[href*="education-quotes"]')).toHaveCount(0);
+      expect((await goto(page, url, info)).status()).toBe(200);
       const form = page.locator('form.labdoo-quote-form');
       const save = form.locator('[data-drupal-selector="edit-submit"]');
       const row = form.getByRole('row').filter({ hasText: author });

@@ -61,6 +61,11 @@ final class TranslationJobsForm extends FormBase {
     $form['model_container']['model'] = ['#type' => 'select', '#title' => $this->t('Model'), '#options' => [
       '' => $this->t('Agent default model'),
     ] + array_combine($models, $models)];
+    $form['model_container']['settings'] = [
+      '#type' => 'link',
+      '#title' => $this->t('Translation models'),
+      '#url' => Url::fromRoute('labdoo_common.translation_models'),
+    ];
     $form['request_id'] = [
       '#type' => 'hidden',
       '#default_value' => $form_state->get('translation_request') ?: $this->uuid->generate(),

@@ -66,3 +66,12 @@ labdoo_common.search_assets:
     # This endpoint returns only public code assets, without data or writes.
     _access: 'TRUE'
   methods: [GET]
+labdoo_common.translation_models:
+  path: '/admin/config/regional/labdoo-translations/models'
+  defaults:
+    _controller: '\Drupal\labdoo_common\Controller\TranslationModelsController::overview'
+    _title: 'Translation models'
+  requirements:
+    _permission: 'administer labdoo translations'
+  options:
+    _admin_route: true

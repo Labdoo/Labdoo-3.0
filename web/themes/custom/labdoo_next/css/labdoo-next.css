@@ -591,6 +591,10 @@ body.labdoo-next {
   border: 0;
   padding: 0;
 }
+/* Drupal resolves the masquerade link lazily. Keep real author photos visible. */
+.labdoo-next .node--type-team-post > .node__meta > article.profile:not(:has(> *)) {
+  display: none;
+}
 /* The tabs provide the panel; avoid a second surrounding article card. */
 .labdoo-next .labdoo-content-box:has(.horizontal-tabs),
 .labdoo-next .ldn-main article:not(.comment):has(.horizontal-tabs) {
