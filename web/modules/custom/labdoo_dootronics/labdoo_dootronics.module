@@ -70,6 +70,18 @@ function labdoo_dootronics_theme() {
  * Implements hook_form_alter().
  */
 function labdoo_dootronics_form_alter(&$form, FormStateInterface $form_state, $form_id) {
+  if (in_array($form_id, ['node_dootronic_form', 'node_dootronic_edit_form'], TRUE)
+    && isset($form['field_dootronic_status'], $form['field_edoovillage_destination'])) {
+    // Hide the project before assignment without clearing a saved destination.
+    $form['field_edoovillage_destination']['#states']['invisible'] = [
+      'select[name="field_dootronic_status"]' => [
+        ['value' => 'S0'],
+        ['value' => 'S1'],
+        ['value' => 'S2'],
+      ],
+    ];
+  }
+
   if (
     $form_id === 'views_exposed_form' &&
     isset($form['#id'])
