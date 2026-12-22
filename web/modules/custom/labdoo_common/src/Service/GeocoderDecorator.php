@@ -6,11 +6,19 @@ use Drupal\Core\Site\Settings;
 use Drupal\geocoder\Geocoder;
 use Geocoder\Model\AddressCollection;
 use Geocoder\Query\GeocodeQuery;
+use Psr\Log\LoggerInterface;
 
 /**
- * Decorator for the Geocoder service to allow local disabling.
+ * Controls geocoding availability and protects provider credentials in logs.
  */
 class GeocoderDecorator extends Geocoder {
+
+  /**
+   * Filters provider exceptions before Drupal dispatches them to any logger.
+   */
+  protected function getLogger($channel): LoggerInterface {
+    return new GeocoderLogger(parent::getLogger($channel));
+  }
 
   /**
    * {@inheritdoc}
