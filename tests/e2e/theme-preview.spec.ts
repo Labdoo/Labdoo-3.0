@@ -44,6 +44,31 @@ for (const [name, url] of routes) {
   });
 }
 
+for (const [language, label] of [['es', 'Ver métricas avanzadas'], ['ru', 'Посмотреть расширенные показатели']]) {
+  test(`the advanced metrics link fits on one line with its arrow in ${language} @responsive`, async ({ page }, info) => {
+    await goto(page, `/${language}`, info);
+    const link = page.locator('.ldn-metrics__more');
+    await expect(link).toHaveAccessibleName(label);
+    await expect(link).toHaveAttribute('href', `/${language}/statistics/advanced`);
+    await expect(link.getByText('↗')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const { width, height } = page.viewportSize()!;
+    const widths = width < 480 ? [320, 360, width, 480, 481] : [800, 801, 1024, 1280, width];
+    for (const viewport of widths) {
+      await page.setViewportSize({ width: viewport, height });
+      const layout = await link.evaluate(element => {
+        const box = element.getBoundingClientRect();
+        const block = element.parentElement!.getBoundingClientRect();
+        return {
+          lines: Math.round(box.height / parseFloat(getComputedStyle(element).lineHeight)),
+          fits: box.left >= block.left - 1 && box.right <= block.right + 1 && element.scrollWidth <= element.clientWidth + 1,
+        };
+      });
+      expect(layout, `Metrics link at ${viewport}px`).toEqual({ lines: 1, fits: true });
+    }
+  });
+}
+
 test('the default theme keeps its design and logo across cached visits @responsive', async ({ page }, info) => {
   await goto(page, '/en', info);
   await expect(page.locator('body')).toHaveClass(/labdoo-next/);

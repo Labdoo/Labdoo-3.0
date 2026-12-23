@@ -383,7 +383,8 @@ body.labdoo-next {
 .labdoo-next .ldn-metrics__more {
   color: var(--ldn-green);
   font-size: .75rem;
-  max-width: 125px;
+  flex-shrink: 0;
+  max-width: 100%;
   font-weight: 600;
   margin-inline-start: auto;
 }
@@ -1101,7 +1102,7 @@ body.labdoo-next {
     padding-block: 24px 20px;
 }
   .labdoo-next .ldn-impact {
-    padding: 18px;
+    padding: 18px min(18px, 4vw);
 }
   .labdoo-next .ldn-metrics {
     display: grid;
@@ -1120,7 +1121,6 @@ body.labdoo-next {
 }
   .labdoo-next .ldn-metrics__more {
     margin: 0;
-    max-width: none;
     grid-column: span 2;
 }
   .labdoo-next .ldn-sidebar .block {
@@ -1144,13 +1144,20 @@ body.labdoo-next {
 }
 @media (max-width: 480px) {
   .labdoo-next .ldn-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+  }
+  .labdoo-next .ldn-metric {
+    flex: 1 0 calc(50% - 6px);
+  }
+  /* Let the last metric share the row with the full translated link. */
+  .labdoo-next .ldn-metric:has(+ .ldn-metrics__more) {
+    flex-basis: auto;
   }
   .labdoo-next .ldn-metric strong {
     white-space: nowrap;
   }
   .labdoo-next .ldn-metrics__more {
-    grid-column: auto;
+    margin-inline-start: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {
