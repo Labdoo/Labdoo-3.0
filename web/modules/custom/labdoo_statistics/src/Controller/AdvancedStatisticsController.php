@@ -88,7 +88,6 @@ class AdvancedStatisticsController extends ControllerBase {
     $hub_evolution = $this->getHubEvolutionData();
     $hubs_by_country = $this->getHubsByCountryData();
     $top_hubs_activity = $this->getTopHubsByDootronicsData();
-    $dootrip_km_data = $this->getDootripKmData();
     $task_type_data = $this->getTaskTypeData();
     $priority_data = $this->getTaskPriorityData();
     $task_status_data = $this->getTaskStatusData();
@@ -270,35 +269,46 @@ class AdvancedStatisticsController extends ControllerBase {
   }
 
   /**
+   * Counts all registrations through each month, including inactive months.
+   */
+  private function monthlyHistory(string $table, ?string $type = NULL, string $operator = '='): array {
+    $query = $this->database->select($table, 'r')
+      ->fields('r', ['created'])
+      ->condition('r.created', 0, '>');
+    if ($type !== NULL) {
+      $query->condition('r.type', $type, $operator);
+    }
+
+    // Use the site's time zone for calendar boundaries, independently of SQL.
+    $counts = [];
+    foreach ($query->execute()->fetchCol() as $timestamp) {
+      $month = date('Y-m', (int) $timestamp);
+      $counts[$month] = ($counts[$month] ?? 0) + 1;
+    }
+
+    $data = ['labels' => [], 'values' => []];
+    if (!$counts) {
+      return $data;
+    }
+
+    ksort($counts);
+    $month = new \DateTimeImmutable(array_key_first($counts) . '-01');
+    $last = new \DateTimeImmutable(array_key_last($counts) . '-01');
+    $total = 0;
+    while ($month <= $last) {
+      $total += $counts[$month->format('Y-m')] ?? 0;
+      $data['labels'][] = $this->dateFormatter->format($month->getTimestamp(), 'custom', 'M Y', $month->getTimezone()->getName());
+      $data['values'][] = $total;
+      $month = $month->modify('+1 month');
+    }
+    return $data;
+  }
+
+  /**
    * Gets cumulative node registrations at each displayed month end.
    */
   protected function getNodeEvolutionData(): array {
-    $data = ['labels' => [], 'values' => []];
-
-    $last_created = $this->database->select('node_field_data', 'n')
-      ->fields('n', ['created'])
-      ->condition('type', 'gallery', '<>')
-      ->orderBy('created', 'DESC')
-      ->range(0, 1)
-      ->execute()
-      ->fetchField();
-
-    $reference_date = $last_created ? (new \DateTime())->setTimestamp((int) $last_created) : new \DateTime();
-    $reference_date->modify('first day of this month');
-
-    for ($i = 11; $i >= 0; $i--) {
-      $date = (clone $reference_date)->modify("-$i months");
-      $end = (clone $date)->modify('last day of this month')->setTime(23, 59, 59)->getTimestamp();
-
-      $query = $this->database->select('node_field_data', 'n');
-      $query->condition('n.created', $end, '<=');
-      $query->condition('n.type', 'gallery', '<>');
-      $count = $query->countQuery()->execute()->fetchField();
-
-      $data['labels'][] = $this->dateFormatter->format($date->getTimestamp(), 'custom', 'M Y', $date->getTimezone()->getName());
-      $data['values'][] = (int) $count;
-    }
-    return $data;
+    return $this->monthlyHistory('node_field_data', 'gallery', '<>');
   }
 
   /**
@@ -427,34 +437,7 @@ class AdvancedStatisticsController extends ControllerBase {
    * Gets cumulative dootronic registrations at each displayed month end.
    */
   protected function getDootronicsEvolutionData(): array {
-    $data = ['labels' => [], 'values' => []];
-
-    // Find last activity to make the chart relevant.
-    $last_created = $this->database->select('node_field_data', 'n')
-      ->fields('n', ['created'])
-      ->condition('type', 'dootronic')
-      ->orderBy('created', 'DESC')
-      ->range(0, 1)
-      ->execute()
-      ->fetchField();
-
-    $reference_date = $last_created ? (new \DateTime())->setTimestamp((int) $last_created) : new \DateTime();
-    // Always show at least until the first day of that month.
-    $reference_date->modify('first day of this month');
-
-    for ($i = 11; $i >= 0; $i--) {
-      $date = (clone $reference_date)->modify("-$i months");
-      $end = (clone $date)->modify('last day of this month')->setTime(23, 59, 59)->getTimestamp();
-
-      $query = $this->database->select('node_field_data', 'n');
-      $query->condition('n.type', 'dootronic');
-      $query->condition('n.created', $end, '<=');
-      $count = $query->countQuery()->execute()->fetchField();
-
-      $data['labels'][] = $this->dateFormatter->format($date->getTimestamp(), 'custom', 'M Y', $date->getTimezone()->getName());
-      $data['values'][] = (int) $count;
-    }
-    return $data;
+    return $this->monthlyHistory('node_field_data', 'dootronic');
   }
 
   /**
@@ -506,30 +489,7 @@ class AdvancedStatisticsController extends ControllerBase {
    * Gets cumulative comments at each displayed month end.
    */
   protected function getCommentEvolutionData(): array {
-    $data = ['labels' => [], 'values' => []];
-
-    $last_created = $this->database->select('comment_field_data', 'c')
-      ->fields('c', ['created'])
-      ->orderBy('created', 'DESC')
-      ->range(0, 1)
-      ->execute()
-      ->fetchField();
-
-    $reference_date = $last_created ? (new \DateTime())->setTimestamp((int) $last_created) : new \DateTime();
-    $reference_date->modify('first day of this month');
-
-    for ($i = 11; $i >= 0; $i--) {
-      $date = (clone $reference_date)->modify("-$i months");
-      $end = (clone $date)->modify('last day of this month')->setTime(23, 59, 59)->getTimestamp();
-
-      $query = $this->database->select('comment_field_data', 'c');
-      $query->condition('c.created', $end, '<=');
-      $count = $query->countQuery()->execute()->fetchField();
-
-      $data['labels'][] = $this->dateFormatter->format($date->getTimestamp(), 'custom', 'M Y', $date->getTimezone()->getName());
-      $data['values'][] = (int) $count;
-    }
-    return $data;
+    return $this->monthlyHistory('comment_field_data');
   }
 
   /**
@@ -540,19 +500,25 @@ class AdvancedStatisticsController extends ControllerBase {
     $query->addExpression('SUM(field_distance_dootrip_value)');
     $total_km = $query->execute()->fetchField() ?: 0;
 
+    $query = $this->database->select('node__field_distance_dootrip', 'nfd');
+    $query->join('node_field_data', 'n', 'nfd.entity_id = n.nid');
+    $query->fields('n', ['created']);
+    $query->fields('nfd', ['field_distance_dootrip_value']);
+    $query->condition('n.created', 0, '>');
+    $current_year = (int) date('Y');
+    $distances = [];
+    foreach ($query->execute() as $row) {
+      $year = (int) date('Y', (int) $row->created);
+      $distances[$year] = ($distances[$year] ?? 0.0) + (float) $row->field_distance_dootrip_value;
+    }
+
     $evolution = ['labels' => [], 'values' => []];
-    for ($i = 4; $i >= 0; $i--) {
-      $year = (int) date('Y') - $i;
-      $end = mktime(23, 59, 59, 12, 31, (int) $year);
-
-      $query = $this->database->select('node__field_distance_dootrip', 'nfd');
-      $query->join('node_field_data', 'n', 'nfd.entity_id = n.nid');
-      $query->condition('n.created', $end, '<=');
-      $query->addExpression('SUM(nfd.field_distance_dootrip_value)', 'cumulative_km');
-      $cumulative_km = $query->execute()->fetchField() ?: 0;
-
+    $cumulative_km = 0.0;
+    $first_year = $distances ? min(array_keys($distances)) : $current_year + 1;
+    for ($year = $first_year; $year <= $current_year; $year++) {
+      $cumulative_km += $distances[$year] ?? 0.0;
       $evolution['labels'][] = (string) $year;
-      $evolution['values'][] = (float) $cumulative_km;
+      $evolution['values'][] = $cumulative_km;
     }
 
     return [
@@ -583,32 +549,7 @@ class AdvancedStatisticsController extends ControllerBase {
    * Gets cumulative hub registrations at each displayed month end.
    */
   protected function getHubEvolutionData(): array {
-    $data = ['labels' => [], 'values' => []];
-
-    $last_created = $this->database->select('node_field_data', 'n')
-      ->fields('n', ['created'])
-      ->condition('type', 'hub')
-      ->orderBy('created', 'DESC')
-      ->range(0, 1)
-      ->execute()
-      ->fetchField();
-
-    $reference_date = $last_created ? (new \DateTime())->setTimestamp((int) $last_created) : new \DateTime();
-    $reference_date->modify('first day of this month');
-
-    for ($i = 11; $i >= 0; $i--) {
-      $date = (clone $reference_date)->modify("-$i months");
-      $end = (clone $date)->modify('last day of this month')->setTime(23, 59, 59)->getTimestamp();
-
-      $query = $this->database->select('node_field_data', 'n');
-      $query->condition('n.type', 'hub');
-      $query->condition('n.created', $end, '<=');
-      $count = $query->countQuery()->execute()->fetchField();
-
-      $data['labels'][] = $this->dateFormatter->format($date->getTimestamp(), 'custom', 'M Y', $date->getTimezone()->getName());
-      $data['values'][] = (int) $count;
-    }
-    return $data;
+    return $this->monthlyHistory('node_field_data', 'hub');
   }
 
   /**
@@ -661,64 +602,14 @@ class AdvancedStatisticsController extends ControllerBase {
    * Gets cumulative school registrations at each displayed month end.
    */
   protected function getEdoovillageEvolutionData(): array {
-    $data = ['labels' => [], 'values' => []];
-
-    $last_created = $this->database->select('node_field_data', 'n')
-      ->fields('n', ['created'])
-      ->condition('type', 'edoovillage')
-      ->orderBy('created', 'DESC')
-      ->range(0, 1)
-      ->execute()
-      ->fetchField();
-
-    $reference_date = $last_created ? (new \DateTime())->setTimestamp((int) $last_created) : new \DateTime();
-    $reference_date->modify('first day of this month');
-
-    for ($i = 11; $i >= 0; $i--) {
-      $date = (clone $reference_date)->modify("-$i months");
-      $end = (clone $date)->modify('last day of this month')->setTime(23, 59, 59)->getTimestamp();
-
-      $query = $this->database->select('node_field_data', 'n');
-      $query->condition('n.type', 'edoovillage');
-      $query->condition('n.created', $end, '<=');
-      $count = $query->countQuery()->execute()->fetchField();
-
-      $data['labels'][] = $this->dateFormatter->format($date->getTimestamp(), 'custom', 'M Y', $date->getTimezone()->getName());
-      $data['values'][] = (int) $count;
-    }
-    return $data;
+    return $this->monthlyHistory('node_field_data', 'edoovillage');
   }
 
   /**
    * Gets cumulative dootrip registrations at each displayed month end.
    */
   protected function getDootripEvolutionData(): array {
-    $data = ['labels' => [], 'values' => []];
-
-    $last_created = $this->database->select('node_field_data', 'n')
-      ->fields('n', ['created'])
-      ->condition('type', 'dootrip')
-      ->orderBy('created', 'DESC')
-      ->range(0, 1)
-      ->execute()
-      ->fetchField();
-
-    $reference_date = $last_created ? (new \DateTime())->setTimestamp((int) $last_created) : new \DateTime();
-    $reference_date->modify('first day of this month');
-
-    for ($i = 11; $i >= 0; $i--) {
-      $date = (clone $reference_date)->modify("-$i months");
-      $end = (clone $date)->modify('last day of this month')->setTime(23, 59, 59)->getTimestamp();
-
-      $query = $this->database->select('node_field_data', 'n');
-      $query->condition('n.type', 'dootrip');
-      $query->condition('n.created', $end, '<=');
-      $count = $query->countQuery()->execute()->fetchField();
-
-      $data['labels'][] = $this->dateFormatter->format($date->getTimestamp(), 'custom', 'M Y', $date->getTimezone()->getName());
-      $data['values'][] = (int) $count;
-    }
-    return $data;
+    return $this->monthlyHistory('node_field_data', 'dootrip');
   }
 
   /**
@@ -892,30 +783,7 @@ class AdvancedStatisticsController extends ControllerBase {
    * Gets cumulative wiki pages at each displayed month end.
    */
   protected function getWikiActivityData(): array {
-    $data = ['labels' => [], 'values' => []];
-
-    $last_created = $this->database->select('mini_wiki_page_field_data', 'w')
-      ->fields('w', ['created'])
-      ->orderBy('created', 'DESC')
-      ->range(0, 1)
-      ->execute()
-      ->fetchField();
-
-    $reference_date = $last_created ? (new \DateTime())->setTimestamp((int) $last_created) : new \DateTime();
-    $reference_date->modify('first day of this month');
-
-    for ($i = 11; $i >= 0; $i--) {
-      $date = (clone $reference_date)->modify("-$i months");
-      $end = (clone $date)->modify('last day of this month')->setTime(23, 59, 59)->getTimestamp();
-
-      $query = $this->database->select('mini_wiki_page_field_data', 'w');
-      $query->condition('created', $end, '<=');
-      $count = $query->countQuery()->execute()->fetchField();
-
-      $data['labels'][] = $this->dateFormatter->format($date->getTimestamp(), 'custom', 'M Y', $date->getTimezone()->getName());
-      $data['values'][] = (int) $count;
-    }
-    return $data;
+    return $this->monthlyHistory('mini_wiki_page_field_data');
   }
 
   /**
@@ -955,32 +823,7 @@ class AdvancedStatisticsController extends ControllerBase {
    * Gets cumulative team posts at each displayed month end.
    */
   protected function getTeamPostEvolutionData(): array {
-    $data = ['labels' => [], 'values' => []];
-
-    $last_created = $this->database->select('node_field_data', 'n')
-      ->fields('n', ['created'])
-      ->condition('type', 'team_post')
-      ->orderBy('created', 'DESC')
-      ->range(0, 1)
-      ->execute()
-      ->fetchField();
-
-    $reference_date = $last_created ? (new \DateTime())->setTimestamp((int) $last_created) : new \DateTime();
-    $reference_date->modify('first day of this month');
-
-    for ($i = 11; $i >= 0; $i--) {
-      $date = (clone $reference_date)->modify("-$i months");
-      $end = (clone $date)->modify('last day of this month')->setTime(23, 59, 59)->getTimestamp();
-
-      $query = $this->database->select('node_field_data', 'n');
-      $query->condition('n.type', 'team_post');
-      $query->condition('n.created', $end, '<=');
-      $count = $query->countQuery()->execute()->fetchField();
-
-      $data['labels'][] = $this->dateFormatter->format($date->getTimestamp(), 'custom', 'M Y', $date->getTimezone()->getName());
-      $data['values'][] = (int) $count;
-    }
-    return $data;
+    return $this->monthlyHistory('node_field_data', 'team_post');
   }
 
   /**

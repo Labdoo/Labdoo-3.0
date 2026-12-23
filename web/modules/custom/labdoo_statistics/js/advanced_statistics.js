@@ -1,6 +1,24 @@
 (function ($, Drupal, drupalSettings) {
   'use strict';
 
+  // Keep the full date range visible even when Chart.js skips axis ticks.
+  function historyOptions(labels) {
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      scales: { x: { ticks: { maxRotation: 0, maxTicksLimit: 12 } } },
+      interaction: { mode: 'index', intersect: false },
+      elements: { point: { radius: labels.length > 36 ? 0 : 3 } },
+      plugins: {
+        subtitle: {
+          display: labels.length > 1,
+          text: labels.length > 1 ? labels[0] + ' – ' + labels[labels.length - 1] : ''
+        }
+      }
+    };
+  }
+
   Drupal.behaviors.labdooAdvancedStatistics = {
     attach: function (context, settings) {
       if (!settings.labdoo_statistics) {
@@ -17,14 +35,14 @@
           data: {
             labels: stats.evolution_data.labels,
             datasets: [{
-              label: Drupal.t('Dootronics registered'),
+              label: ctxEvolution[0].getAttribute('aria-label'),
               data: stats.evolution_data.values,
               borderColor: 'rgb(75, 192, 192)',
               tension: 0.1,
               fill: false
             }]
           },
-          options: { responsive: true, maintainAspectRatio: false }
+          options: historyOptions(stats.evolution_data.labels)
         });
       }
 
@@ -103,14 +121,14 @@
           data: {
             labels: stats.edoovillage_evolution.labels,
             datasets: [{
-              label: Drupal.t('Schools registered'),
+              label: ctxEdoovillageEvolution[0].getAttribute('aria-label'),
               data: stats.edoovillage_evolution.values,
               borderColor: 'rgb(153, 102, 255)',
               tension: 0.1,
               fill: false
             }]
           },
-          options: { responsive: true, maintainAspectRatio: false }
+          options: historyOptions(stats.edoovillage_evolution.labels)
         });
       }
 
@@ -180,7 +198,7 @@
           data: {
             labels: stats.hub_evolution.labels,
             datasets: [{
-              label: Drupal.t('Hubs registered'),
+              label: ctxHubEvolution[0].getAttribute('aria-label'),
               data: stats.hub_evolution.values,
               borderColor: 'rgb(255, 159, 64)',
               tension: 0.1,
@@ -188,7 +206,7 @@
               backgroundColor: 'rgba(255, 159, 64, 0.2)'
             }]
           },
-          options: { responsive: true, maintainAspectRatio: false }
+          options: historyOptions(stats.hub_evolution.labels)
         });
       }
 
@@ -219,7 +237,7 @@
           data: {
             labels: stats.dootrip_evolution.labels,
             datasets: [{
-              label: Drupal.t('Dootrips registered'),
+              label: ctxDootripEvolution[0].getAttribute('aria-label'),
               data: stats.dootrip_evolution.values,
               borderColor: 'rgb(54, 162, 235)',
               tension: 0.1,
@@ -227,7 +245,7 @@
               backgroundColor: 'rgba(54, 162, 235, 0.1)'
             }]
           },
-          options: { responsive: true, maintainAspectRatio: false }
+          options: historyOptions(stats.dootrip_evolution.labels)
         });
       }
 
@@ -238,14 +256,14 @@
           data: {
             labels: stats.dootrip_km_data.evolution.labels,
             datasets: [{
-              label: Drupal.t('Kilometers'),
+              label: ctxDootripKm[0].getAttribute('aria-label'),
               data: stats.dootrip_km_data.evolution.values,
               backgroundColor: 'rgba(75, 192, 192, 0.5)',
               borderColor: 'rgb(75, 192, 192)',
               borderWidth: 1
             }]
           },
-          options: { responsive: true, maintainAspectRatio: false }
+          options: historyOptions(stats.dootrip_km_data.evolution.labels)
         });
       }
 
@@ -396,14 +414,14 @@
           data: {
             labels: stats.comment_evolution_data.labels,
             datasets: [{
-              label: Drupal.t('Comments posted'),
+              label: ctxCommentEvolution[0].getAttribute('aria-label'),
               data: stats.comment_evolution_data.values,
               borderColor: 'rgb(255, 99, 132)',
               tension: 0.1,
               fill: false
             }]
           },
-          options: { responsive: true, maintainAspectRatio: false }
+          options: historyOptions(stats.comment_evolution_data.labels)
         });
       }
 
@@ -480,14 +498,14 @@
           data: {
             labels: stats.node_evolution_data.labels,
             datasets: [{
-              label: Drupal.t('New content items'),
+              label: ctxNodeEvolution[0].getAttribute('aria-label'),
               data: stats.node_evolution_data.values,
               borderColor: 'rgb(201, 203, 207)',
               tension: 0.1,
               fill: false
             }]
           },
-          options: { responsive: true, maintainAspectRatio: false }
+          options: historyOptions(stats.node_evolution_data.labels)
         });
       }
 
@@ -559,7 +577,7 @@
           data: {
             labels: stats.wiki_activity.labels,
             datasets: [{
-              label: Drupal.t('Wiki pages created'),
+              label: ctxWikiActivity[0].getAttribute('aria-label'),
               data: stats.wiki_activity.values,
               borderColor: 'rgb(255, 159, 64)',
               tension: 0.1,
@@ -567,7 +585,7 @@
               backgroundColor: 'rgba(255, 159, 64, 0.1)'
             }]
           },
-          options: { responsive: true, maintainAspectRatio: false }
+          options: historyOptions(stats.wiki_activity.labels)
         });
       }
 
@@ -598,14 +616,14 @@
           data: {
             labels: stats.team_post_evolution.labels,
             datasets: [{
-              label: Drupal.t('Team posts'),
+              label: ctxTeamPostEvolution[0].getAttribute('aria-label'),
               data: stats.team_post_evolution.values,
               borderColor: 'rgb(54, 162, 235)',
               tension: 0.1,
               fill: false
             }]
           },
-          options: { responsive: true, maintainAspectRatio: false }
+          options: historyOptions(stats.team_post_evolution.labels)
         });
       }
 

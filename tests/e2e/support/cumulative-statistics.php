@@ -56,7 +56,7 @@ $passed = [];
 try {
   foreach ($mapping as $method => $bundle) {
     $database->query('DELETE FROM statistics_history_fixture');
-    // Two records predate the window, including a month boundary at midnight.
+    // Include both sides of month boundaries and a long inactive period.
     $dates = [
       '2023-06-01 00:00:00',
       '2024-12-31 23:59:59',
@@ -74,14 +74,18 @@ try {
       ])->execute();
     }
     $result = (new ReflectionMethod($controller, $method))->invoke($controller);
-    $expected = [2, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5];
-    if ($result['values'] !== $expected || count($result['labels']) !== 12) {
+    $expected = [...array_fill(0, 18, 1), 2, 2, ...array_fill(0, 10, 4), 5];
+    $labels = [];
+    foreach (new DatePeriod(new DateTime('2023-06-01'), new DateInterval('P1M'), new DateTime('2026-01-01')) as $month) {
+      $labels[] = $month->format('M Y');
+    }
+    if ($result['values'] !== $expected || $result['labels'] !== $labels) {
       throw new RuntimeException($method . ': historical baseline, boundaries or inactive months failed: ' . json_encode($result['values']));
     }
     $database->query('DELETE FROM statistics_history_fixture');
     $empty = (new ReflectionMethod($controller, $method))->invoke($controller);
-    if ($empty['values'] !== array_fill(0, 12, 0)) {
-      throw new RuntimeException($method . ': empty history must return twelve zeros.');
+    if ($empty !== ['labels' => [], 'values' => []]) {
+      throw new RuntimeException($method . ': empty history must not invent dates.');
     }
     $passed[] = $method;
   }
@@ -97,8 +101,9 @@ try {
   }
   $database->query('CREATE TEMPORARY TABLE statistics_history_join_fixture AS SELECT * FROM statistics_history_fixture');
   $result = (new ReflectionMethod($controller, 'getDootripKmData'))->invoke($controller);
-  if ($result['evolution']['values'] !== [12.75, 12.75, 16.5, 16.5, 20.5]) {
-    throw new RuntimeException('Annual distance must include history before the visible years.');
+  if ($result['evolution']['values'] !== [10.5, 10.5, 12.75, 12.75, 16.5, 16.5, 20.5]
+    || $result['evolution']['labels'] !== array_map('strval', range($year - 6, $year))) {
+    throw new RuntimeException('Annual distance must start in the first recorded year.');
   }
   $passed[] = 'getDootripKmData';
 }
