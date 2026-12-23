@@ -10,3 +10,11 @@ labdoo_notifications.contact_routing:
   description: 'Configure regional recipients, volunteer rotation and laptop request replies.'
   parent: system.admin_config_system
   route_name: labdoo_notifications.contact_routing
+
+labdoo_notifications.contact_routing_main:
+  title: 'Contact routing'
+  description: 'Configure regional recipients, volunteer rotation and laptop request replies.'
+  route_name: labdoo_notifications.contact_routing
+  menu_name: main
+  parent: 'menu_link_content:6d3b1086-f72c-4a31-89d2-1d5fdc19bb0c'
+  weight: 10
