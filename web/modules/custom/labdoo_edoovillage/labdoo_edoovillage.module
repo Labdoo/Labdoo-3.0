@@ -222,6 +222,16 @@ function labdoo_edoovillage_views_query_alter(ViewExecutable $view, QueryPluginB
     return;
   }
   if ($view->id() == 'edoovillages_dashboard' || $view->id() == 'edoovillages') {
+    // The address selector exposes GB, but older schools may still store UK.
+    foreach ($query->where as $group => $clauses) {
+      foreach ($clauses['conditions'] as $index => $condition) {
+        if ($condition['field'] === 'node__field_country.field_country_value'
+          && strtoupper($condition['operator']) === 'IN'
+          && in_array('GB', $condition['value'], TRUE)) {
+          $query->where[$group]['conditions'][$index]['value'][] = 'UK';
+        }
+      }
+    }
     $query->addField('node_field_data', 'nid', 'nid', ['function' => 'groupby']);
     $query->addGroupBy('node_field_data.nid');
 

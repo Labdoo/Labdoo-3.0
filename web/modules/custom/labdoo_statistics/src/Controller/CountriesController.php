@@ -40,16 +40,14 @@ final class CountriesController extends ControllerBase {
   public function build(): array {
     $counts = $this->repository->getSchoolCountsByCountry();
     $names = $this->countries->getList();
-    // Preserve the distinct legacy codes included in the impact counter.
     $names['XX'] = (string) $this->t('Unknown country');
-    $names['UK'] = $names['GB'] . ' (UK)';
     $rows = [];
     foreach ($this->repository->getActiveCountries() as $code) {
       $count = $counts[$code] ?? 0;
       $rows[] = [
         'code' => $code,
         'name' => $names[$code] ?? $code,
-        'flag' => $this->flag($code === 'UK' ? 'GB' : $code),
+        'flag' => isset($names[$code]) && $code !== 'XX' ? strtolower($code) : NULL,
         'count' => $count,
         'url' => $count ? Url::fromRoute('view.edoovillages.page_1', [], [
           'query' => [
@@ -80,17 +78,6 @@ final class CountriesController extends ControllerBase {
         'tags' => array_merge(Constants::CACHE_TAGS, ['node_list', 'countries']),
       ],
     ];
-  }
-
-  /**
-   * Converts a two-letter code to a pair of Unicode regional indicators.
-   */
-  private function flag(string $code): string {
-    if ($code === 'XX' || !preg_match('/^[A-Z]{2}$/D', $code)) {
-      return '';
-    }
-    $offset = 0x1F1E6 - ord('A');
-    return mb_chr($offset + ord($code[0])) . mb_chr($offset + ord($code[1]));
   }
 
 }

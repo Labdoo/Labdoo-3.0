@@ -466,10 +466,11 @@ class AdvancedStatisticsController extends ControllerBase {
   protected function getStudentsByCountryData(): array {
     $query = $this->database->select('node__field_country', 'nfc');
     $query->join('node__field_number_of_students', 'nfs', 'nfc.entity_id = nfs.entity_id');
-    $query->fields('nfc', ['field_country_value']);
+    $query->addExpression(CommonRepository::COUNTRY_CODE_SQL, 'country');
+    $query->condition('nfc.deleted', 0);
     $query->addExpression('SUM(nfs.field_number_of_students_value)', 'total_students');
     $query->condition('nfc.bundle', 'edoovillage');
-    $query->groupBy('nfc.field_country_value');
+    $query->groupBy('country');
     $query->orderBy('total_students', 'DESC');
     $query->range(0, 10);
 
@@ -478,7 +479,7 @@ class AdvancedStatisticsController extends ControllerBase {
     $countries = $this->countryManager->getList();
     $data = ['labels' => [], 'values' => []];
     foreach ($results as $row) {
-      $country_code = strtoupper($row->field_country_value);
+      $country_code = $row->country;
       $data['labels'][] = isset($countries[$country_code]) ? (string) $countries[$country_code] : $country_code;
       $data['values'][] = (int) $row->total_students;
     }
@@ -557,10 +558,11 @@ class AdvancedStatisticsController extends ControllerBase {
    */
   protected function getHubsByCountryData(): array {
     $query = $this->database->select('node__field_country', 'nfc');
-    $query->fields('nfc', ['field_country_value']);
+    $query->addExpression(CommonRepository::COUNTRY_CODE_SQL, 'country');
+    $query->condition('nfc.deleted', 0);
     $query->addExpression('COUNT(*)', 'count');
     $query->condition('nfc.bundle', 'hub');
-    $query->groupBy('nfc.field_country_value');
+    $query->groupBy('country');
     $query->orderBy('count', 'DESC');
     $query->range(0, 5);
 
@@ -569,7 +571,7 @@ class AdvancedStatisticsController extends ControllerBase {
     $countries = $this->countryManager->getList();
     $data = ['labels' => [], 'values' => []];
     foreach ($results as $row) {
-      $country_code = strtoupper($row->field_country_value);
+      $country_code = $row->country;
       $data['labels'][] = isset($countries[$country_code]) ? (string) $countries[$country_code] : $country_code;
       $data['values'][] = (int) $row->count;
     }

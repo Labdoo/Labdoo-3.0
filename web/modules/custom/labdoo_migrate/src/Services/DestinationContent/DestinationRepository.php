@@ -847,16 +847,14 @@ class DestinationRepository implements DestinationRepositoryInterface {
       return (bool) $saved;
     }
     catch (\Throwable $e) {
-      // If the save fails, it might be due to orphaned field data from a
-      // previous failed migration. Try to purge and retry once.
+      // A concurrent insert or failed update can leave a valid node at this
+      // ID. Retry without deleting its current fields or revision history.
       if ($entity->getEntityTypeId() === 'node' && $entity->id()) {
         $this->logger->warning(sprintf(
-          'Save failed for node %d. Attempting to purge orphaned field data and retry. Error: %s',
+          'Save failed for node %d. Retrying once. Error: %s',
           $entity->id(),
           $e->getMessage()
         ));
-
-        $this->purgeOrphanedNodeFieldData((int) $entity->id());
 
         try {
           return (bool) $entity->save();
@@ -940,12 +938,19 @@ class DestinationRepository implements DestinationRepositoryInterface {
       if (!$this->overrideMode) {
         throw new \RuntimeException('The destination ID already exists; explicit override is required.');
       }
+      if ($entity->bundle() !== $contentType) {
+        throw new \RuntimeException(sprintf(
+          'Node %d belongs to %s, expected %s. Resolve the ID collision before importing.',
+          $entityId, $entity->bundle(), $contentType
+        ));
+      }
       return $entity;
     }
 
-    // Always purge orphaned field data before creating a new node with a fixed
-    // ID.
-    $this->purgeOrphanedNodeFieldData($entityId);
+    // Only clean up a missing fixed ID during an actual import.
+    if (!$this->dryRun) {
+      $this->purgeOrphanedNodeFieldData($entityId);
+    }
 
     return $this->entityTypeManager
       ->getStorage('node')

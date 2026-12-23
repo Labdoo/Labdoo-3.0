@@ -25,6 +25,11 @@ class CommonRepository {
   use StringTranslationTrait;
 
   /**
+   * Merge the legacy UK alias before DISTINCT, grouping and ranking.
+   */
+  public const COUNTRY_CODE_SQL = "CASE WHEN UPPER(nfc.field_country_value) = 'UK' THEN 'GB' ELSE UPPER(nfc.field_country_value) END";
+
+  /**
    * The Dootrip CO2 savings cache ID.
    */
   public const CO2_SAVINGS_CID = 'dootrip_co2_savings';
@@ -105,12 +110,15 @@ class CommonRepository {
     try {
       $query = $this->database->select('node__field_country', 'nfc');
       $query->distinct();
-      $query->fields('nfc', ['field_country_value']);
+      $expression = $bundle === NULL || $bundle === 'edoovillage'
+        ? self::COUNTRY_CODE_SQL
+        : 'UPPER(nfc.field_country_value)';
+      $query->addExpression($expression, 'country');
+      $query->condition('nfc.deleted', 0);
       if ($bundle !== NULL) {
         $query->condition('nfc.bundle', $bundle);
       }
       $results = $query->execute()->fetchCol();
-      $results = array_map('strtoupper', $results);
     }
     catch (\Exception $e) {
       if ($bundle !== NULL) {
@@ -255,10 +263,10 @@ class CommonRepository {
   public function getSchoolCountsByCountry(): array {
     $query = $this->database->select('node_field_data', 'n');
     $query->addTag('node_access');
-    $query->innerJoin('node__field_country', 'c', 'c.entity_id = n.nid AND c.deleted = 0');
+    $query->innerJoin('node__field_country', 'nfc', 'nfc.entity_id = n.nid AND nfc.deleted = 0');
     $query->condition('n.type', 'edoovillage');
     $query->condition('n.status', 1);
-    $query->addExpression('UPPER(c.field_country_value)', 'country');
+    $query->addExpression(self::COUNTRY_CODE_SQL, 'country');
     $query->addExpression('COUNT(DISTINCT n.nid)', 'schools');
     $query->groupBy('country');
     return array_map('intval', $query->execute()->fetchAllKeyed());
@@ -344,8 +352,8 @@ class CommonRepository {
    */
   public function getDootripsCount(?int $userId = NULL): int {
     $query = $this->database->select('node_field_data', 'n');
-    $query->addExpression('COUNT(*)');
     $query->condition('n.type', 'dootrip');
+    $query->condition('n.default_langcode', 1);
 
     if ($userId !== NULL) {
       $query->condition('n.uid', $userId);

@@ -16,7 +16,15 @@
     {% for country in countries %}
       <li data-country="{{ country.code }}">
         {% set card %}
-          <span class="school-countries__flag" aria-hidden="true">{{ country.flag ?: '🌐' }}</span>
+          <span class="school-countries__flag" aria-hidden="true">
+            {% if country.flag %}
+              <span class="iti__flag iti__{{ country.flag }}"></span>
+            {% else %}
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="5" ry="10"/><path d="M2 12h20"/>
+              </svg>
+            {% endif %}
+          </span>
           <span class="school-countries__name">{{ country.name }}</span>
           <span class="school-countries__count"><strong>{{ country.count }}</strong> {{ country.count == 1 ? 'School'|t : 'Schools'|t }}</span>
           {% if country.url %}

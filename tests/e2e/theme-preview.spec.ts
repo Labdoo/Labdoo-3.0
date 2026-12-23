@@ -31,7 +31,7 @@ for (const [name, url] of routes) {
     expect(response.status()).toBe(200);
     await expect(page.locator('body')).toHaveClass(/labdoo-next/);
     await expect(page.locator('h1').first()).toBeVisible();
-    await expect(page.locator('.ldn-impact .ldn-metric')).toHaveCount(7);
+    await expect(page.locator('.ldn-impact .ldn-metric')).toHaveCount(8);
     await expect(page.locator('.ldn-header .ldn-metric')).toHaveCount(0);
     const wrapped = await page.locator('.ldn-metric strong').evaluateAll(es => es.some(el => el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight) * 1.5));
     expect(wrapped, 'Metric values must remain on a single line').toBe(false);
@@ -170,7 +170,7 @@ test.describe('progressive enhancement', () => {
     await goto(page, '/en/node/749', info);
     await expect(page.locator('body')).toHaveClass(/labdoo-next/);
     await expect(page.locator('.ldn-navigation')).toBeVisible();
-    await expect(page.locator('.ldn-impact .ldn-metric')).toHaveCount(7);
+    await expect(page.locator('.ldn-impact .ldn-metric')).toHaveCount(8);
     await expect(page.locator('h1').first()).toBeVisible();
   });
 });

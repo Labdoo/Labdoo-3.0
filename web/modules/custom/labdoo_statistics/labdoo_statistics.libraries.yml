@@ -1,6 +1,8 @@
 school_countries:
   css:
     component:
+      # Use only the bundled flag sprite styles, without the telephone JS.
+      /libraries/jquery.intl-tel-input/build/css/intlTelInput.min.css: { minified: true }
       css/school-countries.css: {}
   js:
     js/school-countries.js: {}

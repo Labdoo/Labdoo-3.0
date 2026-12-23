@@ -16,6 +16,9 @@ class Constants {
     'node:dootronic',
     'node:edoovillage',
     'node:hub',
+    'node_list:dootronic',
+    'node_list:edoovillage',
+    'node_list:hub',
   ];
 
 }

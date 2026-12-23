@@ -90,6 +90,7 @@ class StatisticsBlock extends BlockBase implements ContainerFactoryPluginInterfa
       ->getDootronicsCountByStatus($deliveredStates);
     $edoovillages = $this->commonRepository
       ->getEdooVillagesCount();
+    $dootrips = $this->commonRepository->getDootripsCount();
     $students = $this->commonRepository
       ->getStudentsCount();
     $hubs = $this->commonRepository
@@ -109,16 +110,19 @@ class StatisticsBlock extends BlockBase implements ContainerFactoryPluginInterfa
       '#dootronics_tagged' => $this->commonRepository->formatNumber($dootronicsTagged),
       '#dootronics_delivered' => $this->commonRepository->formatNumber($dootronicsDelivered),
       '#edoovillages' => $this->commonRepository->formatNumber($edoovillages),
+      '#dootrips' => $this->commonRepository->formatNumber($dootrips),
       '#students' => $this->commonRepository->formatNumber($students),
       '#hubs' => $this->commonRepository->formatNumber($hubs),
       '#co2' => $this->commonRepository->formatNumber($co2saved),
       '#countries' => $this->commonRepository->formatNumber($countries),
       '#dootronics_url' => $dootronicsUrl,
       '#edoovillages_url' => $edoovillagesUrl,
+      '#dootrips_url' => Url::fromRoute('view.dootrips_dashboard.page_1')->toString(),
       '#hubs_url' => $hubsUrl,
       '#cache' => [
         'max-age' => Cache::PERMANENT,
-        'tags' => array_merge(Constants::CACHE_TAGS, ['dootrip_co2_savings']),
+        'contexts' => ['languages:language_interface', 'languages:language_url'],
+        'tags' => array_merge(Constants::CACHE_TAGS, ['node_list:dootrip', 'dootrip_co2_savings']),
       ],
     ];
   }

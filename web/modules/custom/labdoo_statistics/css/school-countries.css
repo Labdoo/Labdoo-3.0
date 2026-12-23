@@ -95,7 +95,13 @@
 }
 
 .school-countries__flag {
-  font: 2rem/1.1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  display: grid;
+  place-items: center;
+  height: 2rem;
+}
+
+.school-countries__flag .iti__flag {
+  transform: scale(1.5);
 }
 
 .school-countries__name {

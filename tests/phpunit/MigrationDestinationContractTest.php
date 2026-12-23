@@ -53,7 +53,13 @@ class MigrationDestinationContractTest extends UnitTestCase {
     $definition = $this->createMock(EntityTypeInterface::class);
     $definition->method('isPersistentlyCacheable')->willReturn(FALSE);
     $storage->method('getEntityType')->willReturn($definition);
-    $storage->method('getTableMapping')->willReturn($this->createMock($unsupportedMapping ? TableMappingInterface::class : DefaultTableMapping::class));
+    if ($kind === 'node') {
+      // A save failure does not prove that the ID's field data is orphaned.
+      $storage->expects($this->never())->method('getTableMapping');
+    }
+    else {
+      $storage->method('getTableMapping')->willReturn($this->createMock($unsupportedMapping ? TableMappingInterface::class : DefaultTableMapping::class));
+    }
     if ($cacheFailure) {
       $changes = [];
       $definition->method('set')->willReturnCallback(static function ($name, $value) use (&$changes, $definition) {
@@ -289,13 +295,33 @@ class MigrationDestinationContractTest extends UnitTestCase {
   }
 
   /**
+   * Previewing a fixed source ID must leave dedicated field tables alone.
+   */
+  public function testDryRunSkipsOrphanCleanup(): void {
+    $repository = $this->repository('node');
+    (new \ReflectionProperty($repository, 'dryRun'))->setValue($repository, TRUE);
+    $storage = $this->createMock(NodeStorage::class);
+    $storage->method('load')->with(42)->willReturn(NULL);
+    $storage->expects($this->never())->method('getTableMapping');
+    $node = $this->createMock(NodeInterface::class);
+    $storage->expects($this->once())->method('create')
+      ->with(['type' => 'hub', 'langcode' => 'en', 'nid' => 42])
+      ->willReturn($node);
+    $manager = $this->createMock(EntityTypeManagerInterface::class);
+    $manager->method('getStorage')->with('node')->willReturn($storage);
+    (new \ReflectionProperty($repository, 'entityTypeManager'))->setValue($repository, $manager);
+    $this->assertSame($node, (new \ReflectionMethod($repository, 'prepareEntity'))->invoke($repository, 42, 'hub', 'en'));
+  }
+
+  /**
    * Existing destination IDs require an explicit override during creation.
    */
   #[DataProvider('existingDestinationCases')]
-  public function testExistingDestinationOverride(string $kind, bool $override): void {
+  public function testExistingDestinationOverride(string $kind, bool $override, string $bundle = 'team_post'): void {
     $repository = $this->repository($kind);
     $entity = $this->createMock($kind === 'user' ? UserInterface::class : NodeInterface::class);
     $entity->expects($this->never())->method('save');
+    $entity->method('bundle')->willReturn($bundle);
     $storage = $this->createMock(EntityStorageInterface::class);
     $storage->method('load')->with(42)->willReturn($entity);
     $storage->expects($this->never())->method('create');
@@ -307,6 +333,10 @@ class MigrationDestinationContractTest extends UnitTestCase {
       $this->expectException(\RuntimeException::class);
       $this->expectExceptionMessage('explicit override is required');
     }
+    elseif ($bundle === 'action') {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage('Node 42 belongs to action, expected team_post');
+    }
     $arguments = $kind === 'user' ? [42] : [42, 'team_post', 'en'];
     $result = (new \ReflectionMethod($repository, 'prepareEntity'))->invokeArgs($repository, $arguments);
     $this->assertSame($entity, $result);
@@ -316,7 +346,7 @@ class MigrationDestinationContractTest extends UnitTestCase {
    * Covers safe defaults and explicit replacement for nodes and users.
    */
   public static function existingDestinationCases(): array {
-    return [['node', FALSE], ['node', TRUE], ['user', FALSE], ['user', TRUE]];
+    return [['node', FALSE], ['node', TRUE], ['node', TRUE, 'action'], ['user', FALSE], ['user', TRUE]];
   }
 
 }

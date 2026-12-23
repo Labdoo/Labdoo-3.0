@@ -1,7 +1,13 @@
-import { test, expect, goto } from './helpers';
+import { test, expect, goto, stateDir, variant } from './helpers';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import path from 'node:path';
 
 test('Countries lists every active code by descending school count and links to Angola @responsive', async ({ page }, info) => {
   await goto(page, '/en', info);
+  const trips = page.locator('.ldn-metric', { hasText: 'Dootrips' });
+  await expect(trips).toHaveAttribute('href', '/en/content/dootrips-dashboard');
+  const tripCount = Number((await trips.locator('strong').innerText()).replaceAll(',', ''));
   const metric = page.locator('.ldn-metric').filter({ hasText: 'Countries' });
   const total = Number(await metric.locator('strong').innerText());
   await expect(metric).toHaveAttribute('href', '/en/statistics/countries');
@@ -15,6 +21,28 @@ test('Countries lists every active code by descending school count and links to 
     href: item.querySelector('a')?.getAttribute('href'),
   })));
   expect(new Set(rows.map(row => row.code)).size).toBe(total);
+  expect(rows.filter(row => ['UK', 'GB'].includes(row.code)).map(row => row.code)).toEqual(['GB']);
+  const britain = page.locator('[data-country="GB"]');
+  await expect(britain.locator('.school-countries__name')).toHaveText('United Kingdom');
+  const flag = britain.locator('.iti__flag.iti__gb');
+  await expect(flag).toBeVisible();
+  expect(await flag.evaluate(async element => {
+    const style = getComputedStyle(element);
+    const url = style.backgroundImage.match(/^url\(["']?([^"')]+)["']?\)$/)?.[1];
+    if (!url || new URL(url).origin !== location.origin) return false;
+    const sprite = new Image();
+    sprite.src = url;
+    await sprite.decode();
+    return sprite.naturalWidth > 0 && parseFloat(style.backgroundPositionX) < 0;
+  })).toBe(true);
+  const { stdout } = await promisify(execFile)('python3', [
+    path.join(stateDir, '../tools/drush.py'), variant(info), 'php:eval',
+    String.raw`$db = \Drupal::database();
+    $schools = $db->query("SELECT COUNT(DISTINCT n.nid) FROM {node_field_data} n JOIN {node__field_country} c ON c.entity_id = n.nid WHERE n.type = 'edoovillage' AND n.status = 1 AND c.deleted = 0 AND UPPER(c.field_country_value) IN ('GB', 'UK')")->fetchField();
+    $trips = $db->query("SELECT COUNT(*) FROM {node} WHERE type = 'dootrip'")->fetchField();
+    echo 'TOTALS:' . json_encode([(int) $schools, (int) $trips]);`,
+  ]);
+  expect([Number(await britain.locator('strong').innerText()), tripCount]).toEqual(JSON.parse(stdout.split('TOTALS:')[1]));
   const counts = rows.map(row => row.count);
   expect(counts).toEqual([...counts].sort((a, b) => b - a));
   expect(counts[0]).toBeGreaterThan(0);
@@ -45,12 +73,28 @@ test('Spanish country search ignores accents, reports no matches and resets @res
   const matches = page.locator('.school-countries [data-country]:visible');
   await expect(matches).toHaveCount(1);
   await expect(matches).toContainText('España');
+  await expect(matches.locator('.iti__flag.iti__es')).toBeVisible();
+  await expect(page.locator('.ldn-metric[href="/es/content/dootrips-dashboard"]')).toContainText('Dootrips');
   await expect(matches.getByRole('link')).toHaveAttribute('href', /^\/es\/content\/edoovillages-dashboard\?.*field_country_value=ES$/);
   await search.fill('zzzzzz');
   await expect(matches).toHaveCount(0);
   await expect(page.locator('.school-countries [role="status"]')).toBeVisible();
   await search.fill('');
   expect(await matches.count()).toBeGreaterThan(100);
+});
+
+test('the British school filter accepts the canonical code and includes legacy schools', async ({ page }, info) => {
+  await goto(page, '/en/statistics/countries', info);
+  const britain = page.locator('[data-country="GB"]');
+  const count = Number(await britain.locator('strong').innerText());
+  // A country may be active only through hubs or devices.
+  if (!count) {
+    await expect(britain.getByRole('link')).toHaveCount(0);
+    return;
+  }
+  await britain.getByRole('link').click();
+  await expect(page.locator('select[name="field_country_value"]').first()).toHaveValue('GB');
+  await expect(page.locator('main .view-edoovillages tbody tr')).toHaveCount(Math.min(count, 50));
 });
 
 test('the legacy unknown country opens a valid filtered school list', async ({ page }, info) => {

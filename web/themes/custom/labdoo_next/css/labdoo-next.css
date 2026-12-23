@@ -346,14 +346,14 @@ body.labdoo-next {
 .labdoo-next .ldn-metrics {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px 30px;
+  gap: 20px;
   align-items: center;
 }
 .labdoo-next .ldn-metric {
   display: flex;
   flex-direction: column;
   text-decoration: none;
-  padding-inline-end: 26px;
+  padding-inline-end: 18px;
   border-inline-end: 1px solid var(--ldn-line);
   min-width: 80px;
 }
@@ -982,9 +982,6 @@ body.labdoo-next {
   .labdoo-next .ldn-menu summary {
     padding: 10px 8px;
 }
-  .labdoo-next .ldn-metric {
-    padding-inline-end: 18px;
-}
 }
 @media (min-width: 1101px) and (max-width: 1280px) {
   .labdoo-next .ldn-header__inner {
@@ -1106,7 +1103,7 @@ body.labdoo-next {
 }
   .labdoo-next .ldn-metrics {
     display: grid;
-    grid-template-columns: repeat(3,minmax(0,1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 20px 12px;
 }
   .labdoo-next .ldn-metric {
@@ -1121,7 +1118,7 @@ body.labdoo-next {
 }
   .labdoo-next .ldn-metrics__more {
     margin: 0;
-    grid-column: span 2;
+    grid-column: 1 / -1;
 }
   .labdoo-next .ldn-sidebar .block {
     padding: 18px;
@@ -1141,6 +1138,11 @@ body.labdoo-next {
   .labdoo-next .eu-cookie-compliance-buttons {
     margin-block-start: 12px;
 }
+}
+@media (min-width: 481px) and (max-width: 640px) {
+  .labdoo-next .ldn-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (max-width: 480px) {
   .labdoo-next .ldn-metrics {
