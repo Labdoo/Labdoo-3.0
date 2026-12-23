@@ -22,9 +22,10 @@ use Drupal\Core\Render\Markup;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Render\Element;
 use Drupal\comment\CommentInterface;
-use Drupal\node\Entity\Node;
+use Drupal\labdoo_team\Access\TeamAccess;
 use Drupal\node\NodeInterface;
 use Drupal\user\UserInterface;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * Implements hook_theme().
@@ -168,28 +169,6 @@ function labdoo_team_node_view(
 }
 
 /**
- * Implements hook_node_presave().
- */
-function labdoo_team_node_presave(NodeInterface $node) {
-  if (
-    $node->getType() === 'team_post'
-    || $node->getType() === 'task_team'
-  ) {
-    $teamId = Drupal::request()->query->get('team_id');
-    if (empty($teamId)) {
-      return;
-    }
-
-    $team = Node::load($teamId);
-    if (empty($team) || $team->bundle() !== 'team') {
-      return;
-    }
-
-    $node->set('field_team', $teamId);
-  }
-}
-
-/**
  * Implements hook_form_alter().
  */
 function labdoo_team_form_alter(&$form, FormStateInterface $form_state, $form_id) {
@@ -197,8 +176,6 @@ function labdoo_team_form_alter(&$form, FormStateInterface $form_state, $form_id
     $form_id === 'node_team_post_form'
     || $form_id === 'node_task_team_form'
   ) {
-    /** @var \Drupal\labdoo_team\Service\MembershipManager $membershipManager */
-    $membershipManager = \Drupal::service('labdoo_team.membership.manager');
     $current_user = \Drupal::currentUser();
     if ($form_id === 'node_team_post_form' && !$current_user->hasRole('team_manager')) {
       if (isset($form['field_other_groups'])) {
@@ -206,13 +183,9 @@ function labdoo_team_form_alter(&$form, FormStateInterface $form_state, $form_id
       }
     }
 
-    $teamId = Drupal::request()->query->get('team_id');
-    if (!$membershipManager->isAllowed((int) $teamId)) {
-      $form['#access'] = FALSE;
-      if ($form_state->isSubmitted()) {
-        \Drupal::messenger()->addError(t('Only superhub managers can post in the Global Team.'));
-      }
-    }
+    // Retain the original team even if Drupal reuses a cached form.
+    $form['#labdoo_team_id'] = TeamAccess::teamId(\Drupal::request()->query->all()['team_id'] ?? NULL);
+    $form['#entity_builders'][] = 'labdoo_team_bind_team';
   }
 
   if ($form_id === 'comment_comment_form') {
@@ -242,6 +215,19 @@ function labdoo_team_form_alter(&$form, FormStateInterface $form_state, $form_id
       }
     }
   }
+}
+
+/**
+ * Binds the hidden team reference during creation, before entity validation.
+ */
+function labdoo_team_bind_team(string $entity_type, NodeInterface $node, array $form): void {
+  $teamId = $form['#labdoo_team_id'];
+  /** @var \Drupal\labdoo_team\Service\MembershipManager $membership */
+  $membership = \Drupal::service('labdoo_team.membership.manager');
+  if (!$teamId || !$membership->isMember($teamId) || !$membership->isAllowed($teamId)) {
+    throw new AccessDeniedHttpException();
+  }
+  $node->set('field_team', $teamId);
 }
 
 /**
@@ -276,13 +262,6 @@ function labdoo_team_entity_field_access($operation, FieldDefinitionInterface $f
 function labdoo_team_node_access(NodeInterface $node, $op, AccountInterface $account) {
   /** @var \Drupal\labdoo_team\Service\MembershipManager $membershipManager */
   $membershipManager = \Drupal::service('labdoo_team.membership.manager');
-
-  if ($op === 'create' && ($node->getType() === 'team_post' || $node->getType() === 'task_team')) {
-    $teamId = Drupal::request()->query->get('team_id');
-    if (!$membershipManager->isAllowed((int) $teamId, $account)) {
-      return AccessResult::forbidden();
-    }
-  }
 
   if ($op === 'update' || $op === 'delete') {
     $teamId = $membershipManager->getTeamIdFromNode($node);

@@ -7,3 +7,14 @@ services:
       - '@logger.factory'
       - '@request_stack'
       - '@event_dispatcher'
+
+  labdoo_team.route_subscriber:
+    class: Drupal\labdoo_team\Routing\TeamRouteSubscriber
+    tags:
+      - { name: event_subscriber }
+
+  labdoo_team.access:
+    class: Drupal\labdoo_team\Access\TeamAccess
+    arguments: ['@labdoo_team.membership.manager']
+    tags:
+      - { name: access_check, applies_to: _labdoo_team_access }

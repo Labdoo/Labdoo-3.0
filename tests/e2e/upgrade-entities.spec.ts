@@ -55,10 +55,21 @@ test.describe('upgrade: node lifecycle',()=>{
  for(const bundle of Object.keys(inventory.bundles)){
   test.describe(bundle,()=>{
    test.use({role:bundle==='gallery'?'superadmin':'admin'});
+   const teamContent = bundle === 'team_post' || bundle === 'task_team';
+   if (teamContent) {
+    test.beforeEach(async ({ page }, info) => {
+     await goto(page, '/en/team/join/' + fixtures(info).nodes.Team.id, info);
+    });
+    test.afterEach(async ({ page }, info) => {
+     await goto(page, '/en/team/leave/' + fixtures(info).nodes.Team.id, info);
+    });
+   }
   test(`create, read, update and delete ${bundle}`,async({page},info)=>{
    test.setTimeout(120000);
    const title=`E2E lifecycle ${bundle} ${Date.now()}`;
-   expect((await goto(page,`/en/node/add/${bundle}${bundle==='labdoo_story'?'?parent_id='+fixtures(info).nodes.School.id:''}`,info)).status()).toBe(200);
+   const query = teamContent ? '?team_id=' + fixtures(info).nodes.Team.id
+    : bundle === 'labdoo_story' ? '?parent_id=' + fixtures(info).nodes.School.id : '';
+   expect((await goto(page, '/en/node/add/' + bundle + query, info)).status()).toBe(200);
    await fillForm(page,title,info);
    if(bundle==='gallery'){
     await page.locator('main .js-media-library-open-button').press('Enter');
