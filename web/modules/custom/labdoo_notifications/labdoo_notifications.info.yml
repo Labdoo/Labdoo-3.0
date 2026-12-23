@@ -5,3 +5,5 @@ package: 'Labdoo'
 core_version_requirement: ^10 || ^11
 dependencies:
   - drupal:labdoo_common
+  - address:address
+  - webform:webform

@@ -10,3 +10,58 @@ labdoo_notifications.settings:
     test_mode:
       type: boolean
       label: 'Test mode enabled'
+
+labdoo_notifications.contact_routing:
+  type: config_object
+  label: 'Contact routing'
+  mapping:
+    general:
+      type: sequence
+      label: 'General contact mailboxes'
+      sequence:
+        type: email
+    rotation_enabled:
+      type: boolean
+      label: 'Rotate volunteers'
+    volunteers:
+      type: sequence
+      label: 'Volunteers in rotation order'
+      sequence:
+        type: email
+    countries:
+      type: sequence
+      label: 'Country rules'
+      sequence:
+        type: labdoo_notifications.contact_rule
+    cities:
+      type: sequence
+      label: 'City rules'
+      sequence:
+        type: labdoo_notifications.contact_rule
+    laptop_enabled:
+      type: boolean
+      label: 'Enable laptop request reply'
+    laptop_reason:
+      type: string
+      label: 'Laptop request reason value'
+    laptop_scope:
+      type: string
+      label: 'Laptop request reply scope'
+      constraints:
+        Choice:
+          choices:
+            - fallback
+            - all
+
+labdoo_notifications.contact_rule:
+  type: mapping
+  label: 'Contact rule'
+  mapping:
+    match:
+      type: string
+      label: 'Country code or city alias'
+    emails:
+      type: sequence
+      label: 'Recipients'
+      sequence:
+        type: email

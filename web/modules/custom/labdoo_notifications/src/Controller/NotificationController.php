@@ -8,6 +8,7 @@ use Drupal\Core\Controller\ControllerBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Drupal\Core\Language\LanguageManagerInterface;
+use Drupal\labdoo_notifications\Service\ContactRouting;
 use Drupal\labdoo_notifications\Service\EmailProcessor;
 
 /**
@@ -160,6 +161,29 @@ class NotificationController extends ControllerBase {
 
     switch ($type) {
       case 'contact':
+        if (($params['NOTTYPE'] ?? '') === 'edoovillage_need_info') {
+          // A public language link must never direct replies to an address
+          // supplied by the URL alone.
+          $config = $this->config(ContactRouting::CONFIG);
+          $allowed = $config->get('volunteers') ?? [];
+          $allowed[] = implode(', ', $config->get('general') ?? []);
+          foreach (['countries', 'cities'] as $key) {
+            foreach ($config->get($key) ?? [] as $rule) {
+              $allowed[] = implode(', ', $rule['emails']);
+            }
+          }
+          $responder = $params['CONTACT_EMAIL_RESPONDER'] ?? '';
+          if (!$responder || !in_array($responder, $allowed, TRUE) || !preg_match('/^[a-zA-Z-]+$/D', $langCode)) {
+            return ['#markup' => $this->t('Invalid contact reply link.')];
+          }
+          $reply = $this->emailProcessor->laptopReply($langCode, $responder);
+          return [
+            '#theme' => 'notification_email',
+            '#subject' => $reply['subject'],
+            '#body' => $reply['body'],
+            '#cache' => ['tags' => $config->getCacheTags(), 'contexts' => ['url.query_args']],
+          ];
+        }
         $templateId = 'contact_form_submitted';
         foreach ([
           'NAME',

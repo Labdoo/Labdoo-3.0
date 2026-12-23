@@ -2,6 +2,7 @@
 
 namespace Drupal\labdoo_notifications\Service;
 
+use Drupal\Component\Utility\Xss;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
@@ -196,6 +197,27 @@ class EmailProcessor {
     }
 
     return file_get_contents($realPath);
+  }
+
+  /**
+   * Renders a complete localized template pair for a laptop request.
+   */
+  public function laptopReply(string $langcode, string $responder): array {
+    foreach (array_unique([$langcode, 'en']) as $language) {
+      $subject = $this->loadTemplate($language, 'edoovillage_need_info_subject');
+      $body = $this->loadTemplate($language, 'edoovillage_need_info_body');
+      if ($subject && $body) {
+        // Only include the fields needed by the language switcher. Neither
+        // template needs the requester's address or their original message.
+        $this->processParameters([
+          'type' => 'contact',
+          'NOTTYPE' => 'edoovillage_need_info',
+          'CONTACT_EMAIL_RESPONDER' => $responder,
+        ], $body);
+        return ['subject' => trim($subject), 'body' => Xss::filterAdmin(nl2br($body))];
+      }
+    }
+    throw new \RuntimeException('Missing English laptop request templates.');
   }
 
   /**

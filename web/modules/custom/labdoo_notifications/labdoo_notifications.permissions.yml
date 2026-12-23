@@ -1,0 +1,4 @@
+administer labdoo contact routing:
+  title: 'Administer Labdoo contact routing'
+  description: 'Choose who receives contact submissions and configure laptop request replies.'
+  restrict access: true

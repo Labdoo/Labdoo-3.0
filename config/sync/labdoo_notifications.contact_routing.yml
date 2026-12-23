@@ -1,0 +1,65 @@
+general:
+  - contact@labdoo.org
+rotation_enabled: true
+volunteers:
+  - jordi.hernandez@labdoo.org
+  - eulalia.picas@labdoo.org
+  - maite.fortino@labdoo.org
+countries:
+  - match: DE
+    emails:
+      - contact-D@Labdoo.org
+  - match: US
+    emails:
+      - wendy.lu@labdoo.org
+      - new-york-hub@labdoo.org
+  - match: CH
+    emails:
+      - zuerich-hub@labdoo.org
+  - match: TW
+    emails:
+      - wendy.lu@labdoo.org
+  - match: AT
+    emails:
+      - Salzburg-Hub@Labdoo.org
+cities:
+  - match: madrid
+    emails:
+      - cesar.seoane@labdoo.org
+      - andres.martin@labdoo.org
+  - match: 'new york'
+    emails:
+      - new-york-hub@labdoo.org
+  - match: 'new york city'
+    emails:
+      - new-york-hub@labdoo.org
+  - match: 'ny'
+    emails:
+      - new-york-hub@labdoo.org
+  - match: 'nyc'
+    emails:
+      - new-york-hub@labdoo.org
+  - match: 'manhattan, new york'
+    emails:
+      - new-york-hub@labdoo.org
+  - match: 'queens, new york'
+    emails:
+      - new-york-hub@labdoo.org
+  - match: 'brooklyn, new york'
+    emails:
+      - new-york-hub@labdoo.org
+  - match: 'bronx, new york'
+    emails:
+      - new-york-hub@labdoo.org
+  - match: 'staten island, new york'
+    emails:
+      - new-york-hub@labdoo.org
+  - match: 'nj'
+    emails:
+      - new-york-hub@labdoo.org
+  - match: 'new jersey'
+    emails:
+      - new-york-hub@labdoo.org
+laptop_enabled: true
+laptop_reason: '4'
+laptop_scope: fallback

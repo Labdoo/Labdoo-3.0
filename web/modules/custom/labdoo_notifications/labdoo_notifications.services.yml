@@ -51,3 +51,11 @@ services:
       - '@labdoo_notifications.notification_manager'
     tags:
       - { name: 'labdoo_notifications.entity_processor' }
+
+  labdoo_notifications.contact_store:
+    class: Drupal\labdoo_notifications\Service\ContactRoutingStore
+    arguments: ['labdoo_notifications.contact_routing', '@serialization.phpserialize', '@database']
+
+  labdoo_notifications.contact_routing:
+    class: Drupal\labdoo_notifications\Service\ContactRouting
+    arguments: ['@config.factory', '@labdoo_notifications.contact_store', '@country_manager', '@address.country_repository', '@language_manager', '@email.validator']

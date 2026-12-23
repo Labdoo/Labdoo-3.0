@@ -296,7 +296,7 @@ handlers:
     notes: ''
     status: true
     conditions: {  }
-    weight: 1
+    weight: -1
     settings:
       states:
         - completed

@@ -11,6 +11,7 @@
  */
 
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Render\Markup;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\comment\CommentInterface;
 use Drupal\node\NodeInterface;
@@ -312,6 +313,32 @@ function labdoo_notifications_cron() {
 }
 
 /**
+ * Implements hook_webform_submission_insert().
+ */
+function labdoo_notifications_webform_submission_insert(WebformSubmissionInterface $submission): void {
+  if ($submission->bundle() === 'contact_labdoo') {
+    \Drupal::service('labdoo_notifications.contact_routing')->complete($submission);
+  }
+}
+
+/**
+ * Implements hook_webform_submission_update().
+ */
+function labdoo_notifications_webform_submission_update(WebformSubmissionInterface $submission): void {
+  // Drafts can transition to completed on update.
+  labdoo_notifications_webform_submission_insert($submission);
+}
+
+/**
+ * Implements hook_webform_submission_delete().
+ */
+function labdoo_notifications_webform_submission_delete(WebformSubmissionInterface $submission): void {
+  if ($submission->bundle() === 'contact_labdoo') {
+    \Drupal::service('labdoo_notifications.contact_routing')->forget($submission);
+  }
+}
+
+/**
  * Implements hook_token_info().
  */
 function labdoo_notifications_token_info() {
@@ -338,7 +365,7 @@ function labdoo_notifications_token_info() {
   ];
   $info['tokens']['labdoo_notifications']['contact_shub_to_mail'] = [
     'name' => t('Contact Form Admin Destination Email'),
-    'description' => t('Resolves to Labdoo-DACH@Labdoo.org for DACH region, otherwise contact@labdoo.org.'),
+    'description' => t('Recipients selected by the contact routing settings.'),
   ];
   return $info;
 }
@@ -422,36 +449,36 @@ function labdoo_notifications_tokens($type, $tokens, array $data = [], array $op
       }
     }
 
+    $delivery = NULL;
+    if ($webform_submission?->bundle() === 'contact_labdoo' && array_intersect_key($tokens, array_flip([
+      'contact_shub_to_mail', 'contact_shub_subject', 'contact_shub_body',
+    ]))) {
+      $delivery = \Drupal::service('labdoo_notifications.contact_routing')->delivery($webform_submission);
+    }
+
     foreach ($tokens as $name => $original) {
       switch ($name) {
         case 'contact_shub_to_mail':
-          // Resolve destination email based on country.
-          $to_email = 'contact@labdoo.org';
-          if ($webform_submission) {
-            $values = $webform_submission->getData();
-            $country_field = $values['country'] ?? '';
-            $country_val = is_array($country_field) ? ($country_field['country'] ?? '') : $country_field;
-
-            // Normalize country value to uppercase ISO code or check if it
-            // contains DACH country names
-            // Germany (DE/Deutschland/Germany), Austria
-            // (AT/Österreich/Austria), Switzerland (CH/Schweiz/Switzerland)
-            $country_lower = mb_strtolower((string) $country_val);
-            if (
-              $country_lower === 'de' ||
-              $country_lower === 'at' ||
-              $country_lower === 'ch' ||
-              strpos($country_lower, 'germany') !== FALSE ||
-              strpos($country_lower, 'deutschland') !== FALSE ||
-              strpos($country_lower, 'austria') !== FALSE ||
-              strpos($country_lower, 'österreich') !== FALSE ||
-              strpos($country_lower, 'switzerland') !== FALSE ||
-              strpos($country_lower, 'schweiz') !== FALSE
-            ) {
-              $to_email = 'Labdoo-DACH@Labdoo.org';
+          if ($delivery) {
+            $replacements[$original] = $delivery['to'];
+            break;
+          }
+          // Preserve legacy routing for missing forms or configuration.
+          // Webform uses localized country names as option values. Keep the
+          // codes and historic English and German values for older submissions.
+          $country = mb_strtolower(trim((string) $params['COUNTRY']));
+          $dach = ['de', 'at', 'ch', 'germany', 'deutschland', 'austria', 'österreich', 'switzerland', 'schweiz'];
+          if ($country !== '') {
+            $countries = \Drupal::service('country_manager')->getList();
+            foreach (['DE', 'AT', 'CH'] as $code) {
+              if (isset($countries[$code])) {
+                $dach[] = mb_strtolower((string) $countries[$code]);
+              }
             }
           }
-          $replacements[$original] = $to_email;
+          $replacements[$original] = in_array($country, $dach, TRUE)
+            ? 'Labdoo-DACH@Labdoo.org'
+            : 'contact@labdoo.org';
           break;
 
         case 'contact_subject':
@@ -572,24 +599,23 @@ function labdoo_notifications_tokens($type, $tokens, array $data = [], array $op
           break;
 
         case 'contact_shub_subject':
-          $template = $email_processor->loadTemplate($langcode, 'contact_form_submitted_shub_subject');
-          if (empty($template)) {
-            $template = $email_processor->loadTemplate('en', 'contact_form_submitted_shub_subject');
-          }
-          if ($template) {
-            $email_processor->processParameters($params, $template);
-            $replacements[$original] = $template;
-          }
-          break;
-
         case 'contact_shub_body':
-          $template = $email_processor->loadTemplate($langcode, 'contact_form_submitted_shub_body');
-          if (empty($template)) {
-            $template = $email_processor->loadTemplate('en', 'contact_form_submitted_shub_body');
+          $part = $name === 'contact_shub_body' ? 'body' : 'subject';
+          if (!empty($delivery['special'])) {
+            // A resend may run in a different interface language. Only the
+            // filtered HTML reply can bypass Drupal's plain token escaping.
+            $reply ??= $email_processor->laptopReply($webform_submission->getLangcode() ?: $langcode, $delivery['responder']);
+            $replacements[$original] = $part === 'body' && !empty($options['html'])
+              ? Markup::create($reply['body'])
+              : $reply[$part];
+            break;
           }
+          $template_id = 'contact_form_submitted_shub_' . $part;
+          $template = $email_processor->loadTemplate($langcode, $template_id)
+            ?: $email_processor->loadTemplate('en', $template_id);
           if ($template) {
             $email_processor->processParameters($params, $template);
-            $replacements[$original] = nl2br($template);
+            $replacements[$original] = $part === 'body' ? nl2br($template) : $template;
           }
           break;
       }

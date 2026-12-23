@@ -16,6 +16,7 @@ dependencies:
     - filter
     - labdoo_dootronics
     - labdoo_migrate
+    - labdoo_notifications
     - labdoo_user
     - mini_wiki
     - node
@@ -30,6 +31,7 @@ permissions:
   - 'access administration pages'
   - 'access files overview'
   - 'access labdoo migration dashboard'
+  - 'administer labdoo contact routing'
   - 'administer mini_wiki_page'
   - 'administer user roles'
   - 'administer users'

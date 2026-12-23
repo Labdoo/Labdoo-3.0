@@ -15,6 +15,7 @@ use Drupal\Core\Field\FieldItemList;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\Language\Language;
 use Drupal\Core\Language\LanguageManagerInterface;
+use Drupal\Core\Locale\CountryManagerInterface;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -175,6 +176,18 @@ class NotificationContractTest extends UnitTestCase {
     return [
       'absent submission' => [NULL, 'en', 'contact@labdoo.org', FALSE],
       'Spain without copy' => [['country' => 'Spain'], 'en', 'contact@labdoo.org', FALSE],
+      'Spanish name for Germany' => [
+        ['country' => ['country' => 'Alemania', 'city' => 'Berlin']],
+        'es',
+        'Labdoo-DACH@Labdoo.org',
+        FALSE,
+      ],
+      'Spanish name for Switzerland' => [
+        ['country' => ['country' => 'Suiza']],
+        'es',
+        'Labdoo-DACH@Labdoo.org',
+        FALSE,
+      ],
       'German contact' => [
         ['country' => ['country' => 'DE', 'city' => 'Berlin']],
         'de',
@@ -226,6 +239,11 @@ class NotificationContractTest extends UnitTestCase {
       }
     });
     $container = new ContainerBuilder();
+    $countries = $this->createMock(CountryManagerInterface::class);
+    $countries->method('getList')->willReturn($langcode === 'es'
+      ? ['DE' => 'Alemania', 'AT' => 'Austria', 'CH' => 'Suiza', 'ES' => 'España']
+      : ['DE' => 'Germany', 'AT' => 'Austria', 'CH' => 'Switzerland', 'ES' => 'Spain']);
+    $container->set('country_manager', $countries);
     $container->set('language_manager', $languages);
     $container->set('config.factory', $config);
     $container->set('labdoo_notifications.email_processor', $email);

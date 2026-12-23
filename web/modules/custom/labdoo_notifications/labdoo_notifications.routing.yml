@@ -21,3 +21,11 @@ labdoo_notifications.test_email_settings:
     _title: 'Test Email Settings'
   requirements:
     _permission: 'administer site configuration'
+
+labdoo_notifications.contact_routing:
+  path: '/admin/config/labdoo/contact-routing'
+  defaults:
+    _form: '\Drupal\labdoo_notifications\Form\ContactRoutingForm'
+    _title: 'Contact routing'
+  requirements:
+    _permission: 'administer labdoo contact routing'

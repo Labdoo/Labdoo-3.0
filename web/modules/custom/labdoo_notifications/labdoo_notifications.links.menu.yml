@@ -4,3 +4,9 @@ labdoo_notifications.test_email_settings:
   parent: system.admin_config_system
   route_name: labdoo_notifications.test_email_settings
   weight: 100
+
+labdoo_notifications.contact_routing:
+  title: 'Labdoo contact routing'
+  description: 'Configure regional recipients, volunteer rotation and laptop request replies.'
+  parent: system.admin_config_system
+  route_name: labdoo_notifications.contact_routing
