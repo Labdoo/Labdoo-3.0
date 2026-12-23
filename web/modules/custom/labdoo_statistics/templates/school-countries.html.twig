@@ -1,0 +1,34 @@
+<div class="school-countries">
+  <div class="school-countries__tools" hidden>
+    <label>
+      <span class="visually-hidden">{{ 'Search countries'|t }}</span>
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+      </svg>
+      <input type="search" placeholder="{{ 'Search countries'|t }}" aria-controls="school-country-list">
+    </label>
+    <span role="status" aria-live="polite">
+      <span class="school-countries__total">{{ 'Countries'|t }} <bdi>{{ countries|length }}</bdi></span>
+      <span class="school-countries__empty" hidden>{{ 'No results found.'|t }}</span>
+    </span>
+  </div>
+  <ul id="school-country-list" class="school-countries__list">
+    {% for country in countries %}
+      <li data-country="{{ country.code }}">
+        {% set card %}
+          <span class="school-countries__flag" aria-hidden="true">{{ country.flag ?: '🌐' }}</span>
+          <span class="school-countries__name">{{ country.name }}</span>
+          <span class="school-countries__count"><strong>{{ country.count }}</strong> {{ country.count == 1 ? 'School'|t : 'Schools'|t }}</span>
+          {% if country.url %}
+            <span class="school-countries__link">{{ 'View schools'|t }} <span aria-hidden="true">→</span></span>
+          {% endif %}
+        {% endset %}
+        {% if country.url %}
+          <a class="school-countries__card" href="{{ country.url }}">{{ card }}</a>
+        {% else %}
+          <div class="school-countries__card">{{ card }}</div>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+</div>

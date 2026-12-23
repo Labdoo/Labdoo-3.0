@@ -1,3 +1,11 @@
+labdoo_statistics.countries:
+  path: '/statistics/countries'
+  defaults:
+    _controller: '\Drupal\labdoo_statistics\Controller\CountriesController::build'
+    _title: 'Schools by country'
+  requirements:
+    _permission: 'access content'
+
 labdoo_statistics.advanced_statistics:
   path: '/statistics/advanced'
   defaults:

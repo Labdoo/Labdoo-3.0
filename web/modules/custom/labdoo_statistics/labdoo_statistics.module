@@ -15,6 +15,10 @@ declare(strict_types=1);
  */
 function labdoo_statistics_theme() {
   return [
+    'labdoo_school_countries' => [
+      'variables' => ['countries' => []],
+      'template' => 'school-countries',
+    ],
     'statistics_block_block' => [
       'variables' => [
         'dootronics_tagged' => 0,

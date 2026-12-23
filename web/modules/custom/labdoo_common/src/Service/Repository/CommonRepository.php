@@ -247,6 +247,24 @@ class CommonRepository {
   }
 
   /**
+   * Counts published schools visible to the visitor, keyed by country code.
+   *
+   * @return array<string, int>
+   *   Number of distinct schools per country, regardless of translations.
+   */
+  public function getSchoolCountsByCountry(): array {
+    $query = $this->database->select('node_field_data', 'n');
+    $query->addTag('node_access');
+    $query->innerJoin('node__field_country', 'c', 'c.entity_id = n.nid AND c.deleted = 0');
+    $query->condition('n.type', 'edoovillage');
+    $query->condition('n.status', 1);
+    $query->addExpression('UPPER(c.field_country_value)', 'country');
+    $query->addExpression('COUNT(DISTINCT n.nid)', 'schools');
+    $query->groupBy('country');
+    return array_map('intval', $query->execute()->fetchAllKeyed());
+  }
+
+  /**
    * Retrieves the total edoovillages.
    *
    * @param int|null $userId

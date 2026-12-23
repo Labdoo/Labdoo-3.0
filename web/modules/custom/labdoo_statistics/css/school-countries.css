@@ -1,0 +1,148 @@
+.school-countries {
+  --country-accent: var(--ldn-green, #0067bc);
+  --country-ink: var(--ldn-ink, #20332c);
+  --country-muted: var(--ldn-muted, #59685e);
+  --country-border: var(--ldn-line, #dce4dc);
+  color: var(--country-ink);
+}
+
+.school-countries [hidden] {
+  display: none;
+}
+
+.school-countries__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-block-end: 1.5rem;
+  color: var(--country-muted);
+}
+
+.school-countries__tools label {
+  display: flex;
+  position: relative;
+  width: min(100%, 26rem);
+  margin: 0;
+  align-items: center;
+}
+
+.school-countries__tools svg {
+  position: absolute;
+  inset-inline-start: 0.9rem;
+  pointer-events: none;
+}
+
+.school-countries .school-countries__tools input[type="search"] {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0.5rem 1rem;
+  padding-inline-start: 2.75rem;
+  border: 1px solid var(--ldn-control-border, #aebfaf);
+  border-radius: 8px;
+  color: var(--country-ink);
+  background: var(--ldn-paper, white);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.school-countries__total bdi {
+  color: var(--country-ink);
+  font-weight: 700;
+}
+
+.school-countries .school-countries__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: 1rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.school-countries__list > li {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.school-countries__card {
+  display: flex;
+  box-sizing: border-box;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 1.25rem 0.75rem;
+  text-align: center;
+  background: var(--ldn-paper, white);
+  border: 1px solid var(--country-border);
+  border-radius: 12px;
+  text-decoration: none;
+}
+
+.school-countries a.school-countries__card:is(:hover, :focus-visible) {
+  border-color: var(--country-accent);
+  box-shadow: 0 4px 14px rgb(20 50 80 / 9%);
+  text-decoration: none;
+}
+
+.school-countries :is(a, input):focus-visible {
+  outline: 3px solid var(--country-accent);
+  outline-offset: 3px;
+}
+
+.school-countries__flag {
+  font: 2rem/1.1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+
+.school-countries__name {
+  color: var(--country-ink);
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.school-countries__count {
+  color: var(--country-muted);
+  font-size: 0.9rem;
+  margin-block-start: auto;
+}
+
+.school-countries__count strong {
+  color: var(--country-accent);
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.school-countries__link {
+  margin-block-start: 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+[dir="rtl"] .school-countries__link span {
+  display: inline-block;
+  transform: scaleX(-1);
+}
+
+@media (max-width: 600px) {
+  .school-countries .school-countries__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+
+  .school-countries__card {
+    padding: 1rem 0.5rem;
+  }
+
+  .school-countries__name {
+    font-size: 1rem;
+  }
+}

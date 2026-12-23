@@ -101,9 +101,11 @@ function labdoo_edoovillage_theme() {
 function labdoo_edoovillage_form_alter(&$form, FormStateInterface $form_state, $form_id) {
   if (
     $form_id === 'views_exposed_form' &&
-    isset($form['#id'])
-    && $form['#id'] === 'views-exposed-form-edoovillages-block-1'
+    isset($form['#id'], $form['field_country_value']['#options'])
+    && in_array($form['#id'], ['views-exposed-form-edoovillages-block-1', 'views-exposed-form-edoovillages-page-1'], TRUE)
   ) {
+    // The address list omits the legacy code stored on unidentified schools.
+    $form['field_country_value']['#options']['XX'] = t('Unknown country');
     labdoo_common_set_active_countries($form, 'edoovillage');
   }
 }

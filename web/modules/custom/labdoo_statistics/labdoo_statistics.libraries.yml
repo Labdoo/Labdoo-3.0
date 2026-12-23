@@ -1,3 +1,13 @@
+school_countries:
+  css:
+    component:
+      css/school-countries.css: {}
+  js:
+    js/school-countries.js: {}
+  dependencies:
+    - core/drupal
+    - core/once
+
 chartjs:
   js:
     https://cdn.jsdelivr.net/npm/chart.js: { type: external, minified: true }
