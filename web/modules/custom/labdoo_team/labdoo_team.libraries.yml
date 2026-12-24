@@ -1,0 +1,4 @@
+team_post_form:
+  css:
+    component:
+      css/team_post_form.css: {}

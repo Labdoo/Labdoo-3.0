@@ -172,6 +172,21 @@ function labdoo_team_node_view(
  * Implements hook_form_alter().
  */
 function labdoo_team_form_alter(&$form, FormStateInterface $form_state, $form_id) {
+  if (in_array($form_id, ['node_team_post_form', 'node_team_post_edit_form'], TRUE)) {
+    $form['#attached']['library'][] = 'labdoo_team/team_post_form';
+
+    if (($form['body']['widget'][0]['summary']['#type'] ?? NULL) === 'textarea') {
+      // Oculta «Edit summary» y conserva el resumen guardado al editar.
+      $summary = &$form['body']['widget'][0]['summary'];
+      $classes = array_diff($summary['#attributes']['class'] ?? [], ['js-text-summary']);
+      if (!in_array('visually-hidden', $classes, TRUE)) {
+        $classes[] = 'visually-hidden';
+      }
+      $summary['#attributes']['class'] = array_values($classes);
+      $summary['#prefix'] = '<div class="js-text-summary-wrapper text-summary-wrapper visually-hidden" hidden>';
+    }
+  }
+
   if (
     $form_id === 'node_team_post_form'
     || $form_id === 'node_task_team_form'

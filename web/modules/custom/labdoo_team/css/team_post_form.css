@@ -1,0 +1,7 @@
+.node-team-post-form input[data-media-library-widget-update] {
+  display: none !important;
+}
+
+.node-team-post-form .field-edit-link {
+  display: none !important;
+}
