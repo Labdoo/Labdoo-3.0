@@ -10,6 +10,7 @@ use Drupal\Core\Database\Database;
 use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\labdoo_migrate\Services\Incremental\DeltaEngine;
 use Drupal\labdoo_migrate\Services\Incremental\DeltaStore;
+use Drupal\labdoo_migrate\Services\Incremental\MirrorAudit;
 use Drupal\labdoo_migrate\Services\Incremental\NodeSourceReader;
 use Drupal\labdoo_migrate\Services\Incremental\NodeSyncAdapter;
 use Drush\Commands\DrushCommands;
@@ -18,10 +19,6 @@ use Drush\Commands\DrushCommands;
  * Explicit, resumable node deltas; never enabled as an automatic cron job.
  */
 final class IncrementalCommands extends DrushCommands {
-  /**
-   * The lazily initialized incremental migration engine.
-   */
-  private ?DeltaEngine $engine = NULL;
 
   public function __construct(private Connection $database, private LockBackendInterface $lock) {
     parent::__construct();
@@ -30,25 +27,13 @@ final class IncrementalCommands extends DrushCommands {
   /**
    * Builds the incremental engine from the configured guarded connections.
    */
-  private function engine(): DeltaEngine {
-    if ($this->engine) {
-      return $this->engine;
-    }
+  private function engine(bool $mirror): DeltaEngine {
     // Read-only commands must not enter the legacy manager: checking an expired
     // legacy lock can delete semaphore rows. Writers acquire their own delta
     // lock.
     $source = Database::getConnection('default', 'external');
-    $options = $source->getConnectionOptions();
-    $identity = hash('sha256', json_encode(array_intersect_key($options, array_fill_keys([
-      'driver',
-      'database',
-      'prefix',
-      'host',
-      'port',
-      'username',
-    ], TRUE)), JSON_THROW_ON_ERROR));
     $reader = new NodeSourceReader($source);
-    return $this->engine = new DeltaEngine($reader, new NodeSyncAdapter($source, $this->database, $reader), new DeltaStore($this->database), $this->lock, $identity);
+    return new DeltaEngine($reader, new NodeSyncAdapter($source, $this->database, $reader, $mirror), new DeltaStore($this->database), $this->lock, $reader->identity());
   }
 
   /**
@@ -64,6 +49,7 @@ final class IncrementalCommands extends DrushCommands {
       }
     }
     return [
+      'mirror' => (bool) ($options['mirror'] ?? FALSE),
       'batch_size' => (int) $options['batch-size'],
       'max_items' => (int) $options['max-items'],
       'run_id' => $options['run'] ?? NULL,
@@ -80,8 +66,9 @@ final class IncrementalCommands extends DrushCommands {
    *   The options.
    */
   private function planTypes(string $type, array $options): array {
+    $engine = $this->engine($options['mirror']);
     if ($type !== 'all') {
-      return $this->engine()->plan($type, $options);
+      return $engine->plan($type, $options);
     }
     if (!empty($options['run_id'])) {
       throw new \InvalidArgumentException('Resume one manifest using its original source type, not all.');
@@ -90,10 +77,31 @@ final class IncrementalCommands extends DrushCommands {
     foreach (glob(dirname(__DIR__, 2) . '/config/fields_mapping/*.json') as $file) {
       $config = json_decode(file_get_contents($file), TRUE, 512, JSON_THROW_ON_ERROR);
       if (($config['entity_type'] ?? '') === 'node' && isset($config['source_type'])) {
-        $runs[] = $this->engine()->plan($config['source_type'], $options);
+        $runs[] = $engine->plan($config['source_type'], $options);
       }
     }
     return ['scope' => 'all_configured_node_types', 'max_items_is_per_type' => TRUE, 'runs' => $runs];
+  }
+
+  /**
+   * Inventory content coverage or verify and prune a mirrored node type.
+   *
+   * @param string $type
+   *   One mapped V2 node type, or all for the coverage inventory.
+   * @param array $options
+   *   The options.
+   *
+   * @command labdoo-delta:mirror-audit
+   * @option limit Maximum extra nodes to review for deletion, zero for all.
+   * @option prune Apply the exact reviewed SHA-256 token in maintenance mode.
+   */
+  public function mirrorAudit(string $type = 'all', array $options = ['limit' => 0, 'prune' => NULL]): void {
+    if (!ctype_digit((string) $options['limit'])) {
+      throw new \InvalidArgumentException('Use a non-negative limit.');
+    }
+    $source = Database::getConnection('default', 'external');
+    $audit = new MirrorAudit($source, $this->database, $this->lock);
+    $this->emit($audit->review($type, (int) $options['limit'], $options['prune']));
   }
 
   /**
@@ -148,6 +156,7 @@ final class IncrementalCommands extends DrushCommands {
    *   The options.
    *
    * @command labdoo-delta:preview
+   * @option mirror Use authoritative V2 projections, including local changes and translations.
    * @option batch-size Maximum roots per SQL page (1..500).
    * @option max-items Maximum inventory rows this call, per type; 0 scans all.
    * @option stage-new-dependencies Explicitly stage new nodes unpublished when source-proven dependencies are missing.
@@ -156,6 +165,7 @@ final class IncrementalCommands extends DrushCommands {
   public function preview(
     string $type = 'all',
     array $options = [
+      'mirror' => FALSE,
       'batch-size' => 100,
       'max-items' => 0,
       'stage-new-dependencies' => FALSE,
@@ -173,6 +183,7 @@ final class IncrementalCommands extends DrushCommands {
    *   The options.
    *
    * @command labdoo-delta:plan
+   * @option mirror Use authoritative V2 projections, including local changes and translations.
    * @option batch-size Maximum roots per SQL page (1..500).
    * @option max-items Maximum inventory rows this call, per type; 0 scans all.
    * @option run Existing manifest ID to resume, preserving its original ceiling.
@@ -182,6 +193,7 @@ final class IncrementalCommands extends DrushCommands {
   public function plan(
     string $type = 'all',
     array $options = [
+      'mirror' => FALSE,
       'batch-size' => 100,
       'max-items' => 0,
       'run' => NULL,
@@ -200,6 +212,7 @@ final class IncrementalCommands extends DrushCommands {
    *   The options.
    *
    * @command labdoo-delta:apply
+   * @option mirror Use authoritative V2 projections, including local changes and translations.
    * @option batch-size Maximum work rows per SQL page (1..500).
    * @option max-items Maximum operations this call; repeat to resume. 0 is unlimited.
    * @option source-wins Explicitly adopt first-run differences; never bypass identity or two-sided conflicts.
@@ -212,6 +225,7 @@ final class IncrementalCommands extends DrushCommands {
   public function apply(
     string $run,
     array $options = [
+      'mirror' => FALSE,
       'batch-size' => 100,
       'max-items' => 500,
       'source-wins' => FALSE,
@@ -228,7 +242,7 @@ final class IncrementalCommands extends DrushCommands {
       'confirm_mass_unpublish' => (bool) $options['confirm-mass-unpublish'],
       'retry_dependencies' => (bool) ($options['retry-dependencies'] ?? FALSE),
     ];
-    $this->emit($this->engine()->apply($run, $settings));
+    $this->emit($this->engine($settings['mirror'])->apply($run, $settings));
   }
 
   /**
@@ -257,20 +271,12 @@ final class IncrementalCommands extends DrushCommands {
     $store = new DeltaStore($this->database);
     $manifest = $store->run($run);
     $source = Database::getConnection('default', 'external');
-    $sourceOptions = $source->getConnectionOptions();
-    $identity = hash('sha256', json_encode(array_intersect_key($sourceOptions, array_fill_keys([
-      'driver',
-      'database',
-      'prefix',
-      'host',
-      'port',
-      'username',
-    ], TRUE)), JSON_THROW_ON_ERROR));
-    if ($manifest['source_identity'] !== $identity) {
+    $reader = new NodeSourceReader($source);
+    if ($manifest['source_identity'] !== $reader->identity()) {
       throw new \RuntimeException('Manifest source connection changed.');
     }
-    $reader = new NodeSourceReader($source);
-    $adapter = new NodeSyncAdapter($source, $this->database, $reader);
+    $mirror = !empty(json_decode($manifest['metadata'], TRUE)['mirror']);
+    $adapter = new NodeSyncAdapter($source, $this->database, $reader, $mirror);
     if ($manifest['mapping_hash'] !== $adapter->context($manifest['source_type'])['mapping_hash']) {
       throw new \RuntimeException('Manifest mapping changed.');
     }

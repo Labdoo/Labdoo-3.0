@@ -1,5 +1,7 @@
 # Plan revisable de sustitución de Actions
 
+> Historical proposal only. The [authoritative V2 procedure](authoritative-node-sync.md) supersedes this plan. Every Action must retain its V2 NID, including #232258.
+
 Preparado el 10/11/2026. Política elegida por el cliente: el histórico de V2 es autoritativo. Este documento y los CSV describen una propuesta; NO se ha ejecutado.
 
 | Operación propuesta | Registros | Condición |

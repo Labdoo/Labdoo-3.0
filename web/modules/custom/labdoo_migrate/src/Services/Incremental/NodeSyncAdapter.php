@@ -49,6 +49,14 @@ final class NodeSyncAdapter {
    */
   private array $references = ['node' => [], 'user' => []];
   /**
+   * School references with a verified source root and destination bundle.
+   */
+  private array $verifiedSchools = [];
+  /**
+   * Source identities proven absent in the current reference batch.
+   */
+  private array $missingSourceReferences = ['node' => [], 'user' => []];
+  /**
    * Whether the current batch's reference identities were loaded.
    */
   private bool $referencesPrimed = FALSE;
@@ -69,9 +77,20 @@ final class NodeSyncAdapter {
    */
   private ?array $stagedGallery = NULL;
   private const MAX_REFERENCE_IDS = 50000;
+  public const MIRROR_TYPES = [
+    'action' => 'action',
+    'dootrip' => 'dootrip',
+    'edoovillage' => 'edoovillage',
+    'hub' => 'hub',
+    'laptop' => 'dootronic',
+    'labdoo_story' => 'labdoo_story',
+    'team' => 'team',
+    'team_page' => 'team_post',
+    'team_task' => 'task_team',
+  ];
   private const VERSION = 'node-projection-v1';
 
-  public function __construct(private Connection $source, private Connection $destination, ?NodeSourceReader $reader = NULL) {
+  public function __construct(private Connection $source, private Connection $destination, ?NodeSourceReader $reader = NULL, private readonly bool $mirror = FALSE) {
     $this->reader = $reader ?? new NodeSourceReader($source);
     foreach (glob(dirname(__DIR__, 3) . '/config/fields_mapping/*.json') as $path) {
       $config = json_decode(file_get_contents($path), TRUE, 512, JSON_THROW_ON_ERROR);
@@ -88,6 +107,8 @@ final class NodeSyncAdapter {
     $this->contexts = [];
     $this->comparisonNodes = [];
     $this->references = ['node' => [], 'user' => []];
+    $this->verifiedSchools = [];
+    $this->missingSourceReferences = ['node' => [], 'user' => []];
     $this->referencesPrimed = FALSE;
     $this->snapshot = [];
     $this->snapshotType = '';
@@ -111,6 +132,13 @@ final class NodeSyncAdapter {
       'default_language' => \Drupal::languageManager()->getDefaultLanguage()->getId(),
       'code' => [],
     ];
+    if ($this->mirror) {
+      if ((self::MIRROR_TYPES[$type] ?? NULL) !== $mapping['destination_types'][0]) {
+        throw new \InvalidArgumentException('Unsupported authoritative node mapping.');
+      }
+      // Manifests must never cross the boundary between migration policies.
+      $semantics['policy'] = 'authoritative-v2';
+    }
     foreach ([
       __FILE__,
       __DIR__ . '/NodeSourceReader.php',
@@ -137,6 +165,7 @@ final class NodeSyncAdapter {
     }
     return $this->contexts[$type] = [
       'bundle' => $mapping['destination_types'][0],
+      'mirror' => $this->mirror,
       'mapping_hash' => hash('sha256', json_encode($semantics, JSON_THROW_ON_ERROR)),
     ];
   }
@@ -177,7 +206,7 @@ final class NodeSyncAdapter {
     $nodes = ReadOnlyEntityLoader::nodes(array_unique(array_merge($ids, array_map('intval', $sourceIds))));
     $this->comparisonNodes = $nodes;
     $unreconciledActions = FALSE;
-    if ($type === 'action') {
+    if ($type === 'action' && !$this->mirror) {
       $query = $this->destination->select('node', 'n')->fields('n', ['nid'])->condition('n.type', 'action');
       if ($this->destination->schema()->tableExists('labdoo_migrate_tracking')) {
         $query->leftJoin('labdoo_migrate_tracking', 't', "t.destination_id=n.nid AND t.entity_type='node' AND t.bundle='action'");
@@ -189,19 +218,36 @@ final class NodeSyncAdapter {
       }
       $unreconciledActions = (bool) $query->range(0, 1)->execute()->fetchField();
     }
+    // A row that Drupal cannot load still reserves its NID.
+    $occupied = [];
+    $conflictingLinks = [];
+    if ($type === 'action') {
+      if ($this->mirror) {
+        $conflictingLinks = $this->actionLinkConflicts($sourceIds);
+      }
+      $occupied = array_flip($this->destination->select('node', 'n')
+        ->fields('n', ['nid'])->condition('nid', $sourceIds, 'IN')
+        ->execute()->fetchCol());
+    }
     $out = [];
     foreach ($sourceIds as $sourceId) {
       $candidates = array_keys($matches[$sourceId] ?? []);
       $id = count($candidates) === 1 ? $candidates[0] : NULL;
       $conflict = count($candidates) > 1 ? 'Ambiguous migration identity' : NULL;
-      if (!$candidates && isset($nodes[(int) $sourceId])) {
+      if (!$candidates && (isset($nodes[(int) $sourceId]) || isset($occupied[$sourceId]))) {
         $conflict = 'Source NID occupied without proven migration identity';
       }
-      if (!$candidates && $unreconciledActions) {
+      if (!$conflict && !$candidates && $unreconciledActions) {
         $conflict = 'unreconciled_regenerated_actions';
       }
       if ($id && (!isset($nodes[$id]) || $nodes[$id]->bundle() !== $bundle)) {
         $conflict = 'Tracked destination missing or wrong bundle';
+      }
+      if (isset($conflictingLinks[$sourceId])) {
+        $conflict = 'Conflicting Action identity evidence';
+      }
+      if ($type === 'action' && $id && $id !== (int) $sourceId) {
+        $conflict = 'Action NID differs from V2';
       }
       $out[(int) $sourceId] = [
         'id' => $id,
@@ -211,6 +257,39 @@ final class NodeSyncAdapter {
       ];
     }
     return $out;
+  }
+
+  /**
+   * Checks reverse links before writing an Action at a reserved source NID.
+   */
+  private function actionLinkConflicts(array $ids): array {
+    $conflicts = [];
+    foreach (['labdoo_migrate_tracking' => 'bundle', DeltaStore::SNAPSHOT => 'source_type'] as $table => $type) {
+      if (!$this->destination->schema()->tableExists($table)) {
+        continue;
+      }
+      $query = $this->destination->select($table, 't')->fields('t', [$type, 'source_id', 'destination_id']);
+      if ($table === 'labdoo_migrate_tracking') {
+        $query->condition('entity_type', 'node');
+      }
+      $query->condition($query->orConditionGroup()
+        ->condition('destination_id', $ids, 'IN')
+        ->condition($query->andConditionGroup()->condition($type, 'action')->condition('source_id', $ids, 'IN')));
+      foreach ($query->execute() as $link) {
+        if ($link->{$type} !== 'action' || (int) $link->source_id !== (int) $link->destination_id) {
+          $conflicts[$link->destination_id] = TRUE;
+          if ($link->{$type} === 'action') {
+            $conflicts[$link->source_id] = TRUE;
+          }
+        }
+      }
+    }
+    if ($this->destination->schema()->tableExists('node__field_d7_nid')) {
+      $query = $this->destination->select('node__field_d7_nid', 'f')->fields('f', ['entity_id'])
+        ->condition('deleted', 0)->condition('entity_id', $ids, 'IN')->where('field_d7_nid_value <> entity_id');
+      $conflicts += array_fill_keys($query->execute()->fetchCol(), TRUE);
+    }
+    return $conflicts;
   }
 
   /**
@@ -386,7 +465,7 @@ final class NodeSyncAdapter {
     if (!$node || $node->bundle() !== $this->context($type)['bundle']) {
       throw new \RuntimeException('Missing or wrong destination node.');
     }
-    [$values, $unsupported] = $this->projection($type, $sourceId, $node);
+    [$values, $unsupported, $legacy] = $this->projection($type, $sourceId, $node);
     $differences = [];
     foreach ($values as $lang => $fields) {
       if (!$node->hasTranslation($lang)) {
@@ -408,7 +487,7 @@ final class NodeSyncAdapter {
     }
     foreach (array_keys($node->getTranslationLanguages()) as $lang) {
       if (!isset($values[$lang])) {
-        if (in_array($lang, $baselineSourceLanguages, TRUE) && $lang !== $node->getUntranslated()->language()->getId()) {
+        if (($this->mirror || in_array($lang, $baselineSourceLanguages, TRUE)) && $lang !== $node->getUntranslated()->language()->getId()) {
           $differences[] = $lang . ':translation_removed';
         }
         else {
@@ -418,6 +497,7 @@ final class NodeSyncAdapter {
     }
     return [
       'equal' => !$differences && !$unsupported,
+      'legacy' => $legacy,
       'differences' => array_values(array_unique($differences)),
       'unsupported' => array_values(array_unique($unsupported)),
     ];
@@ -469,8 +549,8 @@ final class NodeSyncAdapter {
     if (!$node instanceof NodeInterface) {
       throw new \UnexpectedValueException('Node storage returned an unsupported entity.');
     }
-    [, $unsupported, $dependencies] = $this->projectNew($type, $sourceId, $node, $stageNewDependencies);
-    return ['unsupported' => $unsupported, 'dependencies' => $dependencies];
+    [, $unsupported, $dependencies, $legacy] = $this->projectNew($type, $sourceId, $node, $stageNewDependencies);
+    return ['unsupported' => $unsupported, 'dependencies' => $dependencies, 'legacy' => $legacy];
   }
 
   /**
@@ -504,8 +584,9 @@ final class NodeSyncAdapter {
           }
         }
       }
-      [$values, $unsupported] = $this->projection($type, $sourceId, $node);
-      return [$values, array_values(array_unique(array_merge($errors, $unsupported))), $this->stagedDependencies];
+      [$values, $unsupported, $legacy] = $this->projection($type, $sourceId, $node);
+      $errors = array_values(array_unique(array_merge($errors, $unsupported)));
+      return [$values, $errors, $this->stagedDependencies, $legacy];
     }
     finally {
       [$this->stagingNewDependencies, $this->stagedDependencies, $this->stagedGallery, $this->validatingNewDependencies] = $prior;
@@ -695,8 +776,13 @@ final class NodeSyncAdapter {
     if (!$family) {
       throw new \RuntimeException('Missing source root.');
     }
+    if ($this->mirror && $type === 'action' && count($family) !== 1) {
+      return [[], ['Action translations would merge distinct V2 NIDs'], []];
+    }
     $out = [];
     $unsupported = [];
+    $legacy = [];
+    $historicalAction = $this->mirror && $type === 'action';
     foreach ($family as $sourceNode) {
       $nid = (int) $sourceNode['nid'];
       $lang = $sourceNode['language'];
@@ -791,7 +877,10 @@ final class NodeSyncAdapter {
           if ($special === 'geolocation') {
             $lat = (float) ($row['latitude'] ?? 0);
             $lon = (float) ($row['longitude'] ?? 0);
-            if (!$lat && !$lon) {
+            if ((!$lat && !$lon) || ($historicalAction && $lat === 180.0 && $lon === 360.0)) {
+              if ($historicalAction) {
+                $legacy[$lang]['location_placeholder'][] = [(int) $lat, (int) $lon];
+              }
               continue;
             }
             if (!is_finite($lat) || !is_finite($lon) || abs($lat) > 90 || abs($lon) > 180) {
@@ -866,6 +955,10 @@ final class NodeSyncAdapter {
               continue;
             }
             $resolved = $this->reference($targetType, (int) $value);
+            if ($this->mirror && $name === 'field_edoovillage_destination' && $resolved !== NULL && !isset($this->verifiedSchools[$value])) {
+              $unsupported[] = 'Invalid school identity';
+              continue;
+            }
             if ($resolved !== NULL && $this->validatingNewDependencies && $targetType === 'node') {
               $proof = $this->sourceReferenceProof((int) $value, $definition, FALSE);
               $pending = $proof ? (new DeltaStore($this->destination))->pendingDependencies($proof['source_target_type'], [
@@ -883,6 +976,14 @@ final class NodeSyncAdapter {
                   'delta' => (int) ($row['delta'] ?? 0),
                 ] + $proof;
               }
+            }
+
+            if ($historicalAction && isset($this->missingSourceReferences[$targetType][$value])) {
+              $legacy[$lang]['missing_references'][$name][] = (int) $value;
+              if ($name === 'uid') {
+                $items[] = ['target_id' => 0];
+              }
+              continue;
             }
 
             if ($resolved === NULL && $this->stagingNewDependencies && $targetType === 'node') {
@@ -998,6 +1099,22 @@ final class NodeSyncAdapter {
           $out[$lang][$name] = [];
         }
       }
+      if ($this->mirror && $type === 'action' && $target->hasField('field_locations') && $target->hasField('field_address')) {
+        if (empty($out[$lang]['field_locations']) && $target->get('field_locations')->getFieldDefinition()->isRequired()) {
+          $unsupported[] = 'Missing required Action coordinates';
+        }
+        $overrides = $target->get('field_address')->getFieldDefinition()->getSetting('field_overrides');
+        foreach (['postal_code' => 'postalCode', 'address_line1' => 'addressLine1'] as $component => $setting) {
+          if (($overrides[$setting]['override'] ?? '') === 'hidden' && ($out[$lang]['field_address'][0][$component] ?? '') !== '') {
+            $unsupported[] = 'Hidden Action address component: ' . $component;
+          }
+        }
+      }
+      if ($this->mirror && $type === 'laptop'
+        && ($out[$lang]['field_dootronic_status'][0]['value'] ?? NULL) === 'S3'
+        && empty($out[$lang]['field_edoovillage_destination'][0]['target_id'])) {
+        $unsupported[] = 'S3 requires a verified school in V2';
+      }
       // Publication is source-owned even where older JSON mappings omitted it.
       $out[$lang]['status'] = [['value' => (int) $sourceNode['status']]];
       if ($node->hasField('field_d7_nid')) {
@@ -1045,7 +1162,7 @@ final class NodeSyncAdapter {
         $shared[$name] = $items;
       }
     }
-    return [$out, array_values(array_unique($unsupported))];
+    return [$out, array_values(array_unique($unsupported)), $legacy];
   }
 
   /**
@@ -1100,8 +1217,8 @@ final class NodeSyncAdapter {
       $this->references[$targetType][$id] = NULL;
     }
     $canonical = [];
+    $nodes = [];
     if ($targetType === 'node') {
-      $nodes = [];
       foreach (array_chunk($sourceIds, 500) as $chunk) {
         foreach ($this->source->select('node', 'n')->fields('n', ['nid', 'tnid', 'type'])->condition('nid', $chunk, 'IN')->execute() as $node) {
           $nodes[(int) $node->nid] = (array) $node;
@@ -1130,6 +1247,9 @@ final class NodeSyncAdapter {
     }
     else {
       $canonical = array_combine($sourceIds, $sourceIds);
+    }
+    if ($this->mirror && $targetType === 'node') {
+      $this->missingSourceReferences['node'] += array_diff_key(array_fill_keys($sourceIds, TRUE), $nodes);
     }
     if (!$canonical) {
       return;
@@ -1179,14 +1299,27 @@ final class NodeSyncAdapter {
     foreach (array_chunk(array_values($targetIds), 500) as $chunk) {
       $table = $targetType === 'node' ? 'node' : 'users';
       $key = $targetType === 'node' ? 'nid' : 'uid';
-      foreach ($this->destination->select($table, 'e')->fields('e', [$key])->condition($key, $chunk, 'IN')->execute()->fetchCol() as $id) {
-        $existing[(int) $id] = TRUE;
+      $columns = $this->mirror && $targetType === 'node' ? [$key, 'type'] : [$key];
+      foreach ($this->destination->select($table, 'e')->fields('e', $columns)->condition($key, $chunk, 'IN')->execute() as $row) {
+        $existing[(int) $row->{$key}] = $row->type ?? TRUE;
       }
+    }
+    if ($this->mirror && $targetType === 'user') {
+      $sourceUsers = [];
+      foreach (array_chunk($sourceIds, 500) as $chunk) {
+        $query = $this->source->select('users', 'u')->fields('u', ['uid'])->condition('uid', $chunk, 'IN');
+        $sourceUsers += array_fill_keys($query->execute()->fetchCol(), TRUE);
+      }
+      $this->missingSourceReferences['user'] += array_diff_key(array_fill_keys($sourceIds, TRUE), $sourceUsers);
     }
     foreach ($canonical as $sourceId => $root) {
       $ids = array_keys($candidates[$root] ?? []);
       if (count($ids) === 1 && isset($existing[$ids[0]])) {
         $this->references[$targetType][$sourceId] = (int) $ids[0];
+        if ($targetType === 'node' && $existing[$ids[0]] === 'edoovillage'
+          && $nodes[$root]['type'] === 'edoovillage' && in_array((int) $nodes[$root]['tnid'], [0, $root], TRUE)) {
+          $this->verifiedSchools[$sourceId] = TRUE;
+        }
       }
     }
   }
@@ -1243,6 +1376,8 @@ final class NodeSyncAdapter {
     $this->snapshot = [];
     $this->snapshotType = '';
     $this->references = ['node' => [], 'user' => []];
+    $this->verifiedSchools = [];
+    $this->missingSourceReferences = ['node' => [], 'user' => []];
     $this->referencesPrimed = FALSE;
     $this->comparisonNodes = [];
     if ($operation === 'unpublish') {
@@ -1282,7 +1417,7 @@ final class NodeSyncAdapter {
         if ($operation !== 'create') {
           throw new \RuntimeException('Dependency staging is restricted to new source nodes.');
         }
-        [$values, $unsupported, $staged] = $this->projectNew($type, $sourceId, $node, TRUE);
+        [$values, $unsupported, $staged, $legacy] = $this->projectNew($type, $sourceId, $node, TRUE);
         $this->assertPlannedDependencies($node, $expected['staged_dependencies'] ?? [], $staged);
         $staged = $expected['staged_dependencies'];
         foreach ($values as &$languageValues) {
@@ -1291,11 +1426,14 @@ final class NodeSyncAdapter {
         unset($languageValues);
       }
       else {
-        [$values, $unsupported] = $this->projection($type, $sourceId, $node);
+        [$values, $unsupported, $legacy] = $this->projection($type, $sourceId, $node);
+      }
+      if ($this->mirror && $type === 'action' && $legacy !== ($expected['legacy'] ?? [])) {
+        throw new \RuntimeException('Historical Action evidence changed since planning.');
       }
       foreach (array_keys($node->getTranslationLanguages()) as $lang) {
         if (!isset($values[$lang])) {
-          if (in_array($lang, $expected['source_languages'] ?? [], TRUE) && $lang !== $node->getUntranslated()->language()->getId()) {
+          if (($this->mirror || in_array($lang, $expected['source_languages'] ?? [], TRUE)) && $lang !== $node->getUntranslated()->language()->getId()) {
             $removeLanguages[] = $lang;
           }
           else {
@@ -1370,6 +1508,9 @@ final class NodeSyncAdapter {
       $node->setRevisionLogMessage('Explicit incremental source synchronization: ' . $operation);
       $wasNew = $node->isNew();
       $node->save();
+      if ($type === 'action' && (int) $node->id() !== $sourceId) {
+        throw new \RuntimeException('Action saved under the wrong NID.');
+      }
       if (\Drupal::hasService('search_api.entity_datasource.tracking_manager')) {
         EntityMetadata::set($node, 'search_api_skip_tracking', FALSE);
         // Core removes original after save; retain it for deleted languages.

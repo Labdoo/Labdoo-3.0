@@ -109,6 +109,15 @@ final class NodeSourceReader {
   }
 
   /**
+   * Identifies a source across manifest, dependency and mirror operations.
+   */
+  public function identity(): string {
+    $options = $this->source->getConnectionOptions();
+    $keys = ['driver', 'database', 'prefix', 'host', 'port', 'username'];
+    return hash('sha256', json_encode(array_intersect_key($options, array_fill_keys($keys, TRUE)), JSON_THROW_ON_ERROR));
+  }
+
+  /**
    * Requires a supported source table and all referenced columns.
    */
   private function requireColumns(string $table, array $columns): void {

@@ -329,6 +329,7 @@ final class DeltaStore {
       'cursor' => (int) $run['cursor'],
       'deletion_cursor' => (int) $run['deletion_cursor'],
       'source_ceiling' => (int) $run['ceiling'],
+      'mirror' => !empty(json_decode($run['metadata'], TRUE)['mirror']),
       'source_roots_at_start' => json_decode($run['metadata'], TRUE)['source_root_count'] ?? NULL,
       'operations' => $counts,
     ];

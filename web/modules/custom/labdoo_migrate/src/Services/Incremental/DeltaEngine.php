@@ -66,7 +66,7 @@ final class DeltaEngine {
   /**
    * Inventories bounded source batches and checkpoints a delta manifest.
    */
-  public function plan(string $type, array $options = []): array {
+  public function plan(string $type, array $options = [], ?callable $observePage = NULL): array {
     $started = microtime(TRUE);
     if (method_exists($this->adapter, 'resetRuntime')) {
       $this->adapter->resetRuntime();
@@ -93,6 +93,7 @@ final class DeltaEngine {
         $count = method_exists($this->source, 'rootCount') ? $this->source->rootCount($type, (int) $run['ceiling']) : NULL;
         $run['metadata'] = json_encode([
           'source_root_count' => $count,
+          'mirror' => !empty($context['mirror']),
           'stage_new_dependencies' => (bool) $options['stage_new_dependencies'],
         ], JSON_THROW_ON_ERROR);
         $run = $options['dry_run'] ? $run + ['run_id' => NULL, 'phase' => 'scan', 'cursor' => 0, 'deletion_cursor' => 0] : $this->store->createRun($run);
@@ -154,7 +155,7 @@ final class DeltaEngine {
                 $baseline = $deletedBaselines[$id] ?? NULL;
                 $validBaseline = $baseline && $baseline['source_identity'] === $run['source_identity'] && $baseline['mapping_hash'] === $run['mapping_hash'] && (int) $baseline['destination_id'] === (int) ($destination['id'] ?? 0);
                 $conflict = $destination['conflict'] ?? NULL;
-                if ($validBaseline && $baseline['destination_hash'] !== ($destination['hash'] ?? '')) {
+                if (empty($context['mirror']) && $validBaseline && $baseline['destination_hash'] !== ($destination['hash'] ?? '')) {
                   $conflict = 'destination_changed_before_source_deletion';
                 }
                 $items[] = ['source_id' => (int) $id, 'destination_id' => $destination['id'] ?? 0, 'operation' => $conflict ? 'conflict' : 'deleted', 'destination_hash' => $destination['hash'] ?? '', 'details' => [
@@ -173,6 +174,9 @@ final class DeltaEngine {
           }
         }
         if ($options['dry_run']) {
+          if ($observePage) {
+            $observePage($items);
+          }
           foreach ($items as $item) {
             $preview[$item['operation']] = ($preview[$item['operation']] ?? 0) + 1;
           }
@@ -191,6 +195,11 @@ final class DeltaEngine {
         'partial' => $run['phase'] !== 'planned',
         'operations' => $preview,
       ] : $this->store->summary($run['run_id']);
+      if ($options['dry_run'] && !empty($context['mirror'])) {
+        $result['mirror'] = TRUE;
+        $result['source_roots'] = $count;
+        $result['ceiling'] = $run['ceiling'];
+      }
       return $result + [
         'scanned_this_call' => $processed,
         'seconds' => round(microtime(TRUE) - $started, 3),
@@ -198,9 +207,10 @@ final class DeltaEngine {
       ];
     }
     finally {
-      $this->lock->release($name);
-      unset($GLOBALS['labdoo_incremental_lock_owner']);
-
+      if ($name !== NULL) {
+        $this->lock->release($name);
+        unset($GLOBALS['labdoo_incremental_lock_owner']);
+      }
     }
   }
 
@@ -222,6 +232,11 @@ final class DeltaEngine {
     if (!empty($destination['conflict'])) {
       return array_replace($item, ['operation' => 'conflict', 'details' => ['reason' => $destination['conflict']]]);
     }
+    $mirror = !empty(json_decode($run['metadata'], TRUE)['mirror']);
+    if ($mirror) {
+      // Compare every projection, including previously adopted local changes.
+      $baseline = NULL;
+    }
     if (empty($destination['id'])) {
       // Surface missing dependencies/configuration in preview, before apply.
       if (!$baseline && method_exists($this->adapter, 'validateNew')) {
@@ -234,17 +249,20 @@ final class DeltaEngine {
           ]]);
         }
       }
+      if (!empty($validation['legacy'])) {
+        $item['details']['legacy'] = $validation['legacy'];
+      }
       if (!$baseline && !empty($validation['dependencies'])) {
         return array_replace($item, ['operation' => 'create_staged', 'details' => [
           'reason' => 'explicit_new_source_dependency_staging',
           'dependencies' => $validation['dependencies'],
           'source_languages_before' => [],
-        ]]);
+        ] + $item['details']]);
       }
       // Never silently recreate locally removed migrated nodes.
       return array_replace($item, ['operation' => $baseline ? 'conflict' : 'create', 'details' => [
         'reason' => $baseline ? 'destination_removed_since_baseline' : 'new_source',
-      ]]);
+      ] + $item['details']]);
     }
     $validBaseline = $baseline && $baseline['mapping_hash'] === $run['mapping_hash'] && $baseline['source_identity'] === $run['source_identity'] && (int) $baseline['destination_id'] === (int) $destination['id'];
     if ($validBaseline) {
@@ -262,10 +280,16 @@ final class DeltaEngine {
         'fields' => $comparison['unsupported'],
       ]]);
     }
+    if (!empty($comparison['legacy'])) {
+      $item['details']['legacy'] = $comparison['legacy'];
+    }
     if ($comparison['equal']) {
       return array_replace($item, ['operation' => 'baseline']);
     }
-    if (!empty($sourceOnly)) {
+    if ($mirror || !empty($sourceOnly)) {
+      if ($mirror) {
+        $item['details']['fields'] = $comparison['differences'];
+      }
       return array_replace($item, ['operation' => 'update']);
     }
     return array_replace($item, ['operation' => $validBaseline ? 'conflict' : 'update_candidate', 'details' => [
@@ -478,6 +502,7 @@ final class DeltaEngine {
     }
     $operation = $op === 'deleted' ? 'unpublish' : (in_array($op, ['update_candidate', 'create_staged'], TRUE) ? ($op === 'create_staged' ? 'create' : 'update') : $op);
     $result = $this->adapter->apply($type, $id, $item['destination_id'] ? (int) $item['destination_id'] : NULL, $operation, [
+      'legacy' => $details['legacy'] ?? [],
       'source_hash' => $item['source_hash'], 'destination_hash' => $item['destination_hash'], 'mapping_hash' => $run['mapping_hash'], 'source_wins' => $options['source_wins'], 'source_languages' => $details['source_languages_before'] ?? [], 'staged_dependencies' => $op === 'create_staged' ? ($details['dependencies'] ?? NULL) : NULL, 'stage_new_dependencies' => $op === 'create_staged',
     ]);
     if (empty($result['destination_id']) || empty($result['destination_hash'])) {

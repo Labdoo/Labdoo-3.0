@@ -1,5 +1,7 @@
 # Sincronización incremental de nodos V2 a V3
 
+> For cutover, follow the [authoritative V2 procedure](authoritative-node-sync.md). The default incremental policy is described below.
+
 La nueva familia `labdoo-delta:*` conserva lo migrado y distingue altas, cambios efectivos, nodos intactos, cambios exclusivos de V3, conflictos y fuentes desaparecidas. No se ejecuta desde cron. Las bajas se informan por defecto: nunca se borran nodos automáticamente.
 
 El alcance son los nueve tipos de nodos configurados: laptop, edoovillage, dootrip, hub, action, labdoo_story, team, team_page y team_task. Los idiomas existentes y las secciones de historias forman parte del contenido; no se generan traducciones. Usuarios, configuración, menús, aliases, comentarios, bytes de archivos y revisiones históricas completas requieren sus procesos específicos. No se puede presentar este comando como una réplica automática de todo el portal.
