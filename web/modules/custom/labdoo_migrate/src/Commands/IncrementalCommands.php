@@ -232,6 +232,7 @@ final class IncrementalCommands extends DrushCommands {
    * @option source-wins Explicitly adopt first-run differences; never bypass identity or two-sided conflicts.
    * @option missing-source report (default) or explicitly unpublish; never hard-deletes.
    * @option confirm-mass-unpublish Explicitly allow verified mass deletions or an empty source.
+   * @option stage-actions Create original Actions unpublished for a separate cutover.
    * @option only-nid Limit this apply to one source NID already in the manifest.
    * @option only-staged Apply only explicitly staged new owners.
    * @option retry-dependencies Finish explicitly staged nodes after dependencies are migrated; never imports galleries automatically.
@@ -251,6 +252,7 @@ final class IncrementalCommands extends DrushCommands {
       'retry-dependencies' => FALSE,
       'only-staged' => FALSE,
       'only-nid' => NULL,
+      'stage-actions' => FALSE,
     ],
   ): void {
     $nid = $options['only-nid'] ?? NULL;
@@ -262,6 +264,7 @@ final class IncrementalCommands extends DrushCommands {
     }
     $settings = $this->options($options) + [
       'only_nid' => $nid,
+      'stage_actions' => (bool) ($options['stage-actions'] ?? FALSE),
       'source_wins' => (bool) $options['source-wins'],
       'missing_source' => $options['missing-source'],
       'retry_errors' => (bool) $options['retry-errors'],

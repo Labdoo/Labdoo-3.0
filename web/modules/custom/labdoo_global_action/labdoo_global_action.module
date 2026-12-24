@@ -78,6 +78,15 @@ function labdoo_global_action_create_global_action(EntityInterface $entity): voi
  * Implements hook_entity_presave().
  */
 function labdoo_global_action_entity_presave(EntityInterface $entity): void {
+  if ($entity instanceof NodeInterface && isset($GLOBALS['labdoo_action_stage'])) {
+    $stage = &$GLOBALS['labdoo_action_stage'];
+    if ($entity->bundle() !== 'action' || !$entity->isNew() || (int) $entity->id() !== $stage['nid'] || $stage['published'] !== NULL) {
+      throw new \RuntimeException('Unexpected node save during parallel Action preparation.');
+    }
+    $stage['published'] = $entity->isPublished();
+    $entity->setUnpublished();
+  }
+
   // A CLI-only, process-scoped safety guard for explicitly approved repairs.
   // Reject unexpected node saves before storage allocates an identifier.
   if ($entity->getEntityTypeId() === 'node' && isset($GLOBALS['labdoo_scoped_school_repair'])) {

@@ -38,6 +38,19 @@ drush labdoo-delta:mirror-audit action
 
 The importer temporarily permits regenerated extras alongside the originals. Keep V3 closed to users during this interval. A completed manifest alone does not establish parity. If an unchanged Action is blocked by a dependency, resolve the dependency and run `labdoo-delta:recheck-action RUN_ID NID`. The recheck changes only the manifest item. Use `labdoo-delta:apply RUN_ID --mirror --only-nid=NID` for a scoped import. The type audit recomputes every source projection and scans the destination independently, including untracked test content. It withholds deletion when the source is empty, the projection is incomplete, a candidate cannot be loaded, an identity is ambiguous, a source NID still exists under any type, or a selected node has incoming node references or comments. Review links embedded in text and external references separately.
 
+## Prepare Actions while the current history stays visible
+
+An existing, complete create-only Action mirror manifest can be processed while the portal stays open. Use the same manifest ID on every call.
+
+```sh
+drush labdoo-delta:apply RUN_ID --mirror --stage-actions --max-items=500
+drush labdoo-delta:status RUN_ID
+```
+
+Preparation creates each Action unpublished under its exact V2 NID. It verifies the mapped fields after each save and records the intended V2 publication, destination UUID and fingerprint against that item. An ordinary Action apply cannot take over a preparing run. Existing published Actions remain available. No existing Actions are removed during preparation.
+
+A `prepared` manifest is ready for cutover review. Compare the prepared nodes again against a consistent V2 snapshot, resolve any drift and review the release and rollback sequence before changing publication. The staging command does not release prepared Actions or remove regenerated ones.
+
 ## Reviewed removal
 
 Review `selected_nids`, `blocked_nids`, `extra_nodes` and the backup before removal. A positive limit selects the highest extra NIDs first. Zero includes all extra nodes in the selected bundle. The default audit is read-only. Only a single supported type can be pruned. Supply the token returned by the same scope and limit.

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 use Drupal\Core\Database\Database;
 use Drupal\Core\Lock\NullLockBackend;
+use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\labdoo_migrate\Services\Incremental\DeltaEngine;
 use Drupal\labdoo_migrate\Services\Incremental\DeltaStore;
 use Drupal\labdoo_migrate\Services\Incremental\MirrorAudit;
@@ -267,9 +268,36 @@ try {
   $mirror->resetRuntime();
   $validation = $mirror->validateNew('laptop', $nid);
   $assert(!$validation['unsupported'] && !$validation['dependencies'], 'Verified school satisfies S3 without staging');
+  $db->delete('labdoo_migrate_tracking')->condition('entity_type', 'node')->condition('bundle', 'action')->condition('source_id', $nid)->execute();
+  $db->delete(DeltaStore::SNAPSHOT)->condition('source_type', 'action')->condition('source_id', $nid)->execute();
+  $stagedId = (int) $db->query('SELECT MIN(n.nid+1) FROM {node} n LEFT JOIN {node} t ON t.nid=n.nid+1 WHERE t.nid IS NULL AND n.nid>:nid', [':nid' => $nid])->fetchField();
+  $fixture->insert('node')->fields(['nid' => $stagedId, 'vid' => $stagedId] + $root)->execute();
+  $fixture->insert('field_data_field_action_type')->fields([
+    'entity_id' => $stagedId,
+    'revision_id' => $stagedId,
+    'field_action_type_value' => 'Hub',
+  ] + $row)->execute();
+  $fixture->insert('location_instance')->fields(['lid' => 1, 'nid' => $stagedId, 'vid' => $stagedId])->execute();
+  $stagedAdapter = new NodeSyncAdapter($fixture, $db, $reader, TRUE);
+  $stageEngine = new DeltaEngine($reader, $stagedAdapter, $store, $lock, $key);
+  $stagedRun = $stageEngine->plan('action')['run_id'];
+  $stagedResult = $stageEngine->apply($stagedRun, ['stage_actions' => TRUE]);
+  $assert($stagedResult['phase'] === 'prepared' && $stagedResult['operations']['create']['prepared'] === 1, 'Parallel preparation has a separate manifest outcome');
+  $staged = ReadOnlyEntityLoader::node($stagedId);
+  $anonymous = new AnonymousUserSession();
+  $assert($staged && !$staged->isPublished() && !$staged->access('view', $anonymous), 'Prepared Action is invisible to anonymous users');
+  $stageItem = $store->findItem($stagedRun, $stagedId);
+  $proof = json_decode($stageItem['details'], TRUE)['prepared_action'] ?? [];
+  $assert(($proof['published_in_v2'] ?? NULL) === TRUE && $proof['uuid'] === $staged?->uuid(), 'Original publication and destination identity survive preparation');
+  $rejects(fn() => $stageEngine->apply($stagedRun), 'staging run holds', 'A normal apply cannot publish the preparing inventory');
+  $assert($stageEngine->apply($stagedRun, ['stage_actions' => TRUE])['processed_this_call'] === 0, 'Parallel preparation resumes without duplicate writes');
+  \Drupal::state()->delete(DeltaEngine::ACTION_STAGE_RUN);
   // A post-request indexer must not attempt to index the rolled back Action.
   if (\Drupal::hasService('search_api.post_request_indexing')) {
-    \Drupal::service('search_api.post_request_indexing')->removeFromIndexing('default_index', ["entity:node/$nid:en"]);
+    \Drupal::service('search_api.post_request_indexing')->removeFromIndexing('default_index', [
+      "entity:node/$nid:en",
+      "entity:node/$stagedId:en",
+    ]);
   }
   $tx->rollBack();
   unset($tx);

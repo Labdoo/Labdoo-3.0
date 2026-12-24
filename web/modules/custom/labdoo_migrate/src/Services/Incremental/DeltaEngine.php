@@ -9,6 +9,8 @@ use Drupal\Core\Lock\LockBackendInterface;
  */
 final class DeltaEngine {
 
+  public const ACTION_STAGE_RUN = 'labdoo_migrate.action_stage_run';
+
   public function __construct(private object $source, private object $adapter, private DeltaStore $store, private LockBackendInterface $lock, private string $sourceIdentity) {}
 
   /**
@@ -28,6 +30,7 @@ final class DeltaEngine {
       'retry_dependencies' => FALSE,
       'only_staged' => FALSE,
       'only_nid' => NULL,
+      'stage_actions' => FALSE,
     ];
     if ($options['batch_size'] < 1 || $options['batch_size'] > 500 || $options['max_items'] < 0 || !in_array($options['missing_source'], [
       'report',
@@ -360,9 +363,10 @@ final class DeltaEngine {
     $name = $this->acquire($run['source_type']);
     try {
       $this->compatible($run, $this->adapter->context($run['source_type']), $run['source_type']);
-      if (!in_array($run['phase'], ['planned', 'applying', 'review', 'complete'], TRUE)) {
+      if (!in_array($run['phase'], ['planned', 'applying', 'review', 'complete', 'prepared'], TRUE)) {
         throw new \RuntimeException('Finish the complete inventory before applying; partial scans cannot establish deletions.');
       }
+      $this->checkActionStaging($run, $options);
       if ($options['missing_source'] === 'unpublish' && !$options['confirm_mass_unpublish']) {
         $counts = $this->store->summary($runId)['operations'];
         $deletedCounts = $counts['deleted'] ?? [];
@@ -447,13 +451,42 @@ final class DeltaEngine {
         $pending += $counts['pending'] ?? 0;
         $blocked += ($counts['blocked'] ?? 0) + ($counts['error'] ?? 0) + ($counts['waiting_refs'] ?? 0);
       }
-      $this->store->updateRun($runId, ['phase' => $pending ? 'applying' : ($blocked ? 'review' : 'complete')]);
+      $phase = $pending ? 'applying' : ($blocked ? 'review' : ($options['stage_actions'] ? 'prepared' : 'complete'));
+      $this->store->updateRun($runId, ['phase' => $phase]);
       return $this->store->summary($runId) + ['processed_this_call' => $processed];
     }
     finally {
       $this->lock->release($name);
       unset($GLOBALS['labdoo_incremental_lock_owner']);
 
+    }
+  }
+
+  /**
+   * Binds Action writes to one reviewed create-only staging manifest.
+   */
+  private function checkActionStaging(array $run, array $options): void {
+    if ($run['source_type'] !== 'action') {
+      if ($options['stage_actions']) {
+        throw new \InvalidArgumentException('Parallel preparation is restricted to Actions.');
+      }
+      return;
+    }
+    $state = \Drupal::state();
+    $active = $state->get(self::ACTION_STAGE_RUN);
+    if ($active && (!$options['stage_actions'] || $active !== $run['run_id'])) {
+      throw new \RuntimeException('An Action staging run holds the write scope.');
+    }
+    if (!$options['stage_actions']) {
+      return;
+    }
+    $operations = $this->store->summary($run['run_id'])['operations'];
+    if (empty(json_decode($run['metadata'], TRUE)['mirror']) || array_diff(array_keys($operations), ['create'])
+      || empty($operations['create']) || $options['missing_source'] !== 'report') {
+      throw new \RuntimeException('Parallel Action preparation requires a complete create-only mirror manifest.');
+    }
+    if (!$active) {
+      $state->set(self::ACTION_STAGE_RUN, $run['run_id']);
     }
   }
 
@@ -547,10 +580,21 @@ final class DeltaEngine {
       return;
     }
     $operation = $op === 'deleted' ? 'unpublish' : (in_array($op, ['update_candidate', 'create_staged'], TRUE) ? ($op === 'create_staged' ? 'create' : 'update') : $op);
-    $result = $this->adapter->apply($type, $id, $item['destination_id'] ? (int) $item['destination_id'] : NULL, $operation, [
-      'legacy' => $details['legacy'] ?? [],
-      'source_hash' => $item['source_hash'], 'destination_hash' => $item['destination_hash'], 'mapping_hash' => $run['mapping_hash'], 'source_wins' => $options['source_wins'], 'source_languages' => $details['source_languages_before'] ?? [], 'staged_dependencies' => $op === 'create_staged' ? ($details['dependencies'] ?? NULL) : NULL, 'stage_new_dependencies' => $op === 'create_staged',
-    ]);
+    if ($options['stage_actions']) {
+      $GLOBALS['labdoo_action_stage'] = ['nid' => $id, 'published' => NULL];
+    }
+    try {
+      $result = $this->adapter->apply($type, $id, $item['destination_id'] ? (int) $item['destination_id'] : NULL, $operation, [
+        'legacy' => $details['legacy'] ?? [],
+        'source_hash' => $item['source_hash'], 'destination_hash' => $item['destination_hash'], 'mapping_hash' => $run['mapping_hash'], 'source_wins' => $options['source_wins'], 'source_languages' => $details['source_languages_before'] ?? [], 'staged_dependencies' => $op === 'create_staged' ? ($details['dependencies'] ?? NULL) : NULL, 'stage_new_dependencies' => $op === 'create_staged',
+      ]);
+      $sourcePublished = $GLOBALS['labdoo_action_stage']['published'] ?? NULL;
+    }
+    finally {
+      if ($options['stage_actions']) {
+        unset($GLOBALS['labdoo_action_stage']);
+      }
+    }
     if (empty($result['destination_id']) || empty($result['destination_hash'])) {
       throw new \RuntimeException('Destination adapter did not confirm success.');
     }
@@ -590,6 +634,23 @@ final class DeltaEngine {
     $written = $result['written'] ?? TRUE;
     if (!is_bool($written)) {
       throw new \RuntimeException('Invalid actual-write evidence from adapter.');
+    }
+    if ($options['stage_actions']) {
+      $expected = $sourcePublished ? array_map(static fn(string $lang): string => $lang . ':status', json_decode($item['source_languages'], TRUE, 512, JSON_THROW_ON_ERROR)) : [];
+      $comparison = $this->adapter->compare($type, $id, $id);
+      if (!$written || !is_bool($sourcePublished) || (int) $result['destination_id'] !== $id
+        || empty($result['destination_uuid']) || $comparison['unsupported']
+        || array_diff($comparison['differences'], $expected) || array_diff($expected, $comparison['differences'])) {
+        throw new \RuntimeException('Staged Action differs from V2 beyond its temporary publication state.');
+      }
+      $this->store->itemStatus($item, 'prepared', [
+        'prepared_action' => [
+          'published_in_v2' => $sourcePublished,
+          'uuid' => $result['destination_uuid'],
+          'hash' => $result['destination_hash'],
+        ],
+      ]);
+      return;
     }
     $this->store->itemStatus($item, $written ? 'applied' : 'skipped', [
       'written' => $written,
