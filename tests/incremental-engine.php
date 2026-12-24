@@ -148,6 +148,33 @@ $case('pending dependencies keep newest array rows and isolate source types', fu
   $assert($pending[7]['run_id'] === $runs[1]['run_id'], 'Wrong dependency manifest selected.');
   $assert($store->pendingDependencies('fixture', []) === [] && $store->baselines('fixture', []) === [], 'Empty requests must stay empty.');
 });
+$case('recheck promotes only the unchanged unsupported Action', function () use ($db, $target, $assert, $expectFailure, $writes) {
+  $s = new EngineFixtureSource();
+  $a = new class($db, $s) extends EngineFixtureAdapter {
+    public function validateNew($type, $nid, $stage): array {
+      return ['unsupported' => $this->unsupported, 'dependencies' => []];
+    }
+  };
+  $store = new DeltaStore($db);
+  $engine = new DeltaEngine($s, $a, $store, new NullLockBackend(), hash('sha256', 'fixture-source'));
+  $s->rows = [1 => ['type' => 'action', 'payload' => 'A'], 2 => ['type' => 'action', 'payload' => 'B']];
+  $a->unsupported = ['missing school'];
+  $plan = $engine->plan('action');
+  $run = $plan['run_id'];
+  $assert($engine->recheckAction($run, 1)['operation'] === 'unsupported', 'Unresolved dependency should remain blocked.');
+  $a->unsupported = [];
+  $s->rows[1]['payload'] = 'edited';
+  $expectFailure(fn() => $engine->recheckAction($run, 1), 'Source Action changed');
+  $s->rows[1]['payload'] = 'A';
+  $target(1, 'collision');
+  $expectFailure(fn() => $engine->recheckAction($run, 1), 'Destination Action identity');
+  $db->delete('fixture_targets')->condition('id', 1)->execute();
+  $assert($engine->recheckAction($run, 1)['operation'] === 'create', 'Verified Action should be ready after its school arrives.');
+  $assert($store->findItem($run, 2)['operation'] === 'unsupported' && $writes() === 0, 'Recheck wrote content or changed another item.');
+  $summary = $engine->apply($run, ['only_nid' => 1]);
+  $assert(($summary['operations']['create']['applied'] ?? 0) === 1 && $writes() === 1, 'Scoped Action was not imported.');
+  $assert($store->findItem($run, 2)['status'] === 'pending', 'Scoped apply processed another Action.');
+});
 echo json_encode(['passed'=>count($passed),'cases'=>$passed],JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR)."\n";
 }
 finally {

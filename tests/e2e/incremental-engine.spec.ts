@@ -12,15 +12,16 @@ test('incremental manifests preserve transactions, retries, conflicts and array 
   const start = stdout.search(/\{\s*"passed":/);
   expect(start, 'The guarded engine must return a completed report').toBeGreaterThanOrEqual(0);
   const report = JSON.parse(stdout.slice(start));
-  expect(report.passed).toBe(27);
-  expect(report.cases).toHaveLength(27);
-  expect(new Set(report.cases).size).toBe(27);
+  expect(report.passed).toBe(28);
+  expect(report.cases).toHaveLength(28);
+  expect(new Set(report.cases).size).toBe(28);
   expect(report.cases).toEqual(expect.arrayContaining([
     'first adoption equal has zero content writes and retry idempotence',
     'postwrite crash rolls back destination and baseline; retry skips committed entity',
     'local edit is preserved without resetting baseline; later source edit conflicts',
     'manifest listing keeps array rows, pagination, filters and decoded details',
     'pending dependencies keep newest array rows and isolate source types',
+    'recheck promotes only the unchanged unsupported Action',
   ]));
   await info.attach('incremental-engine-cases', {
     body: JSON.stringify(report, null, 2), contentType: 'application/json',

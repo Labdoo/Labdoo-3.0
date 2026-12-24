@@ -204,6 +204,20 @@ final class IncrementalCommands extends DrushCommands {
   }
 
   /**
+   * Rechecks an unchanged Action after resolving a missing dependency.
+   *
+   * @param string $run
+   *   ID of a complete mirror inventory.
+   * @param int $nid
+   *   Source Action NID.
+   *
+   * @command labdoo-delta:recheck-action
+   */
+  public function recheckAction(string $run, int $nid): void {
+    $this->emit($this->engine(TRUE)->recheckAction($run, $nid));
+  }
+
+  /**
    * Applies a manifest while preserving conflicts and source deletions.
    *
    * @param string $run
@@ -218,6 +232,7 @@ final class IncrementalCommands extends DrushCommands {
    * @option source-wins Explicitly adopt first-run differences; never bypass identity or two-sided conflicts.
    * @option missing-source report (default) or explicitly unpublish; never hard-deletes.
    * @option confirm-mass-unpublish Explicitly allow verified mass deletions or an empty source.
+   * @option only-nid Limit this apply to one source NID already in the manifest.
    * @option only-staged Apply only explicitly staged new owners.
    * @option retry-dependencies Finish explicitly staged nodes after dependencies are migrated; never imports galleries automatically.
    * @option retry-errors Retry failed items after correcting their cause; stale plans still fail.
@@ -235,9 +250,18 @@ final class IncrementalCommands extends DrushCommands {
       'confirm-mass-unpublish' => FALSE,
       'retry-dependencies' => FALSE,
       'only-staged' => FALSE,
+      'only-nid' => NULL,
     ],
   ): void {
+    $nid = $options['only-nid'] ?? NULL;
+    if ($nid !== NULL) {
+      $nid = filter_var($nid, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+      if ($nid === FALSE) {
+        throw new \InvalidArgumentException('Select one positive source NID.');
+      }
+    }
     $settings = $this->options($options) + [
+      'only_nid' => $nid,
       'source_wins' => (bool) $options['source-wins'],
       'missing_source' => $options['missing-source'],
       'retry_errors' => (bool) $options['retry-errors'],

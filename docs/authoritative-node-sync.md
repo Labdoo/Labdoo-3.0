@@ -36,7 +36,7 @@ drush labdoo-delta:status RUN_ID
 drush labdoo-delta:mirror-audit action
 ```
 
-The importer temporarily permits regenerated extras alongside the originals. Keep V3 closed to users during this interval. A completed manifest alone does not establish parity. The type audit recomputes every source projection and scans the destination independently, including untracked test content. It withholds deletion when the source is empty, the projection is incomplete, a candidate cannot be loaded, an identity is ambiguous, a source NID still exists under any type, or a selected node has incoming node references or comments. Review links embedded in text and external references separately.
+The importer temporarily permits regenerated extras alongside the originals. Keep V3 closed to users during this interval. A completed manifest alone does not establish parity. If an unchanged Action is blocked by a dependency, resolve the dependency and run `labdoo-delta:recheck-action RUN_ID NID`. The recheck changes only the manifest item. Use `labdoo-delta:apply RUN_ID --mirror --only-nid=NID` for a scoped import. The type audit recomputes every source projection and scans the destination independently, including untracked test content. It withholds deletion when the source is empty, the projection is incomplete, a candidate cannot be loaded, an identity is ambiguous, a source NID still exists under any type, or a selected node has incoming node references or comments. Review links embedded in text and external references separately.
 
 ## Reviewed removal
 

@@ -149,6 +149,35 @@ final class DeltaStore {
   }
 
   /**
+   * Loads one planned item without expanding the selected scope.
+   */
+  public function findItem(string $runId, int $sourceId): array {
+    $row = $this->database->select(self::ITEM, 'i')->fields('i')
+      ->condition('run_id', $runId)->condition('source_id', $sourceId)->execute()->fetchAssoc();
+    if (!$row) {
+      throw new \RuntimeException('Source item is absent from the manifest.');
+    }
+    return $row;
+  }
+
+  /**
+   * Replaces the outcome for an unsupported creation that is now ready.
+   */
+  public function allowRecheckedCreate(array $old, array $new): void {
+    $updated = $this->database->update(self::ITEM)->fields([
+      'operation' => 'create',
+      'status' => 'pending',
+      'details' => json_encode($new['details'], JSON_THROW_ON_ERROR),
+      'updated' => time(),
+    ])->condition('run_id', $old['run_id'])->condition('source_id', $old['source_id'])
+      ->condition('status', $old['status'])->condition('operation', 'unsupported')
+      ->condition('destination_id', 0)->condition('source_hash', $old['source_hash'])->execute();
+    if ($updated !== 1) {
+      throw new \RuntimeException('Manifest item changed during the recheck.');
+    }
+  }
+
+  /**
    * Loads successful baselines keyed by source identifier.
    */
   public function baselines(string $type, array $ids): array {
@@ -174,8 +203,11 @@ final class DeltaStore {
   /**
    * Loads an ordered, bounded batch eligible for the requested retry policy.
    */
-  public function items(string $runId, int $limit, bool $sourceWins = FALSE, bool $retryErrors = FALSE, bool $unpublish = FALSE, int $after = 0, bool $retryDependencies = FALSE, bool $onlyStaged = FALSE): array {
+  public function items(string $runId, int $limit, bool $sourceWins = FALSE, bool $retryErrors = FALSE, bool $unpublish = FALSE, int $after = 0, bool $retryDependencies = FALSE, bool $onlyStaged = FALSE, ?int $onlyNid = NULL): array {
     $query = $this->database->select(self::ITEM, 'i')->fields('i')->condition('run_id', $runId)->condition('source_id', $after, '>');
+    if ($onlyNid !== NULL) {
+      $query->condition('source_id', $onlyNid);
+    }
     if ($onlyStaged) {
       $query->condition('operation', 'create_staged');
     }

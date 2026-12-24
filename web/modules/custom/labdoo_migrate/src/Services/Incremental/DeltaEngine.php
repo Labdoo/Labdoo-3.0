@@ -27,12 +27,16 @@ final class DeltaEngine {
       'stage_new_dependencies' => FALSE,
       'retry_dependencies' => FALSE,
       'only_staged' => FALSE,
+      'only_nid' => NULL,
     ];
     if ($options['batch_size'] < 1 || $options['batch_size'] > 500 || $options['max_items'] < 0 || !in_array($options['missing_source'], [
       'report',
       'unpublish',
     ], TRUE)) {
       throw new \InvalidArgumentException('Use batch size 1..500, non-negative max-items and missing-source=report|unpublish.');
+    }
+    if ($options['only_nid'] !== NULL && (!is_int($options['only_nid']) || $options['only_nid'] < 1)) {
+      throw new \InvalidArgumentException('Select one positive source NID.');
     }
     return $options;
   }
@@ -301,6 +305,47 @@ final class DeltaEngine {
   }
 
   /**
+   * Reconsiders a single unchanged Action after a dependency is repaired.
+   */
+  public function recheckAction(string $runId, int $nid): array {
+    $type = 'action';
+    $run = $this->store->run($runId);
+    $this->compatible($run, $this->adapter->context($type), $type);
+    if (!in_array($run['phase'], ['planned', 'applying', 'review'], TRUE) || $nid < 1 || $nid > (int) $run['ceiling']) {
+      throw new \RuntimeException('Recheck requires an Action from a completed inventory.');
+    }
+    $name = $this->acquire($type);
+    try {
+      $row = $this->store->findItem($runId, $nid);
+      if ($row['operation'] !== 'unsupported' || !in_array($row['status'], ['pending', 'blocked'], TRUE) || (int) $row['destination_id'] !== 0) {
+        throw new \RuntimeException('Recheck applies only to unsupported Action creations.');
+      }
+      $source = $this->source->fingerprints($type, [$nid])[$nid] ?? [];
+      if (($source['hash'] ?? NULL) !== $row['source_hash']) {
+        throw new \RuntimeException('Source Action changed after planning. Build a new inventory.');
+      }
+      $identity = $this->adapter->destinations($type, [$nid])[$nid] ?? [];
+      if (!$identity || !empty($identity['conflict']) || !empty($identity['id'])) {
+        throw new \RuntimeException('Destination Action identity requires a new inventory.');
+      }
+      $next = $this->classify($run, $nid, $source, $identity, NULL, $this->store->pendingDependencies($type, [$nid])[$nid] ?? NULL);
+      if ($next['operation'] === 'create') {
+        $this->store->allowRecheckedCreate($row, $next);
+      }
+      return [
+        'run_id' => $runId,
+        'source_id' => $nid,
+        'operation' => $next['operation'],
+        'details' => $next['details'],
+      ];
+    }
+    finally {
+      $this->lock->release($name);
+      unset($GLOBALS['labdoo_incremental_lock_owner']);
+    }
+  }
+
+  /**
    * Applies a bounded manifest batch under the incremental writer lock.
    */
   public function apply(string $runId, array $options = []): array {
@@ -341,7 +386,7 @@ final class DeltaEngine {
           throw new \RuntimeException('Incremental lock lease lost.');
         }
         $limit = $options['max_items'] ? min($options['batch_size'], $options['max_items'] - $processed) : $options['batch_size'];
-        $items = $this->store->items($runId, $limit, $options['source_wins'], $options['retry_errors'], $options['missing_source'] === 'unpublish', $after, $options['retry_dependencies'], $options['only_staged']);
+        $items = $this->store->items($runId, $limit, $options['source_wins'], $options['retry_errors'], $options['missing_source'] === 'unpublish', $after, $options['retry_dependencies'], $options['only_staged'], $options['only_nid']);
         if (!$items) {
           break;
         }
