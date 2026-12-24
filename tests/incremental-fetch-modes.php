@@ -171,9 +171,9 @@ try {
   $case('node invariant reads retain associative metadata and membership rows', static function () use ($read, $importer, $destination, $assert): void {
     $assert($destination->schema()->tableExists('node__field_team_members'), 'The clone lacks team membership fixtures.');
     $method = new ReflectionMethod($importer, 'nodeInvariants');
-    $expiry = $destination->query('SELECT @@SESSION.information_schema_stats_expiry')->fetchField();
+    $expiry = $destination->query("SHOW SESSION VARIABLES LIKE 'information_schema_stats_expiry'")->fetchField(1);
     $invariants = $read(static fn() => $method->invoke($importer));
-    $assert($destination->query('SELECT @@SESSION.information_schema_stats_expiry')->fetchField() === $expiry, 'Metadata guard changed the caller statistics setting.');
+    $assert($destination->query("SHOW SESSION VARIABLES LIKE 'information_schema_stats_expiry'")->fetchField(1) === $expiry, 'Metadata guard changed the caller statistics setting.');
     $assert(count($invariants['auto_increment']) === 2 && is_array($invariants['global_team_members']), sprintf('Invariant result shape changed: %d metadata rows.', count($invariants['auto_increment'])));
     foreach ($invariants['auto_increment'] as $row) {
       $assert(array_key_exists('TABLE_NAME', $row) && array_key_exists('AUTO_INCREMENT', $row), 'Invariant columns changed.');
@@ -210,7 +210,7 @@ try {
         $container->set('database', $connection);
         $guard = new UserDependencyImporter($source, $connection);
         $method = new ReflectionMethod($guard, 'nodeInvariants');
-        $expiry = $connection->query('SELECT @@SESSION.information_schema_stats_expiry')->fetchField();
+        $expiry = $connection->query("SHOW SESSION VARIABLES LIKE 'information_schema_stats_expiry'")->fetchField(1);
         $before = $read(static fn() => $method->invoke($guard));
         $expectedTables = [
           $metadataPrefix . 'node',
@@ -222,7 +222,7 @@ try {
         $connection->insert('node')->fields(['nid' => $id])->execute();
         $connection->delete('node')->condition('nid', $id)->execute();
         $after = $read(static fn() => $method->invoke($guard));
-        $assert($connection->query('SELECT @@SESSION.information_schema_stats_expiry')->fetchField() === $expiry, 'Prefixed guard changed the caller statistics setting.');
+        $assert($connection->query("SHOW SESSION VARIABLES LIKE 'information_schema_stats_expiry'")->fetchField(1) === $expiry, 'Prefixed guard changed the caller statistics setting.');
         $assert($after['node_count'] === $before['node_count'] && $after['max_nid'] === $before['max_nid'], 'Synthetic row cleanup failed.');
         $assert($after['auto_increment'] !== $before['auto_increment'], sprintf('Auto-increment drift was invisible for prefix variant %d: %s -> %s.', $index, json_encode($before['auto_increment'], JSON_THROW_ON_ERROR), json_encode($after['auto_increment'], JSON_THROW_ON_ERROR)));
       }

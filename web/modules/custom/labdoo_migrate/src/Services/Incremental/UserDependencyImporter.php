@@ -279,11 +279,13 @@ final class UserDependencyImporter {
       $database = substr($prefix, 0, $separator);
       $prefix = substr($prefix, $separator + 1);
     }
-    // MySQL can cache AUTO_INCREMENT statistics. Read fresh values for this
-    // check, then restore the caller's connection setting even on failure.
-    $expiry = $this->destination->query('SELECT @@SESSION.information_schema_stats_expiry')->fetchField();
+    // MySQL can cache AUTO_INCREMENT statistics. MariaDB does not expose
+    // this setting. On MySQL, restore the caller's setting after the read.
+    $expiry = $this->destination->query("SHOW SESSION VARIABLES LIKE 'information_schema_stats_expiry'")->fetchField(1);
     try {
-      $this->destination->query('SET SESSION information_schema_stats_expiry = 0');
+      if ($expiry !== FALSE) {
+        $this->destination->query('SET SESSION information_schema_stats_expiry = 0');
+      }
       $out['auto_increment'] = $this->destination->query('SELECT TABLE_NAME,AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA=:database AND TABLE_NAME IN (:node,:revision) ORDER BY TABLE_NAME', [
         ':database' => $database,
         ':node' => $prefix . 'node',
@@ -294,9 +296,11 @@ final class UserDependencyImporter {
       }
     }
     finally {
-      $this->destination->query('SET SESSION information_schema_stats_expiry = CAST(:expiry AS UNSIGNED)', [
-        ':expiry' => $expiry,
-      ]);
+      if ($expiry !== FALSE) {
+        $this->destination->query('SET SESSION information_schema_stats_expiry = CAST(:expiry AS UNSIGNED)', [
+          ':expiry' => $expiry,
+        ]);
+      }
     }
     if ($this->destination->schema()->tableExists('node__field_team_members')) {
       $out['global_team_members'] = $this->destination->select('node__field_team_members', 'f')->fields('f')->condition('entity_id', 24)->orderBy('langcode')->orderBy('delta')->execute()->fetchAll(FetchAs::Associative);
