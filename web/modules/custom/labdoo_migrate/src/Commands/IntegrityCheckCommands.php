@@ -296,7 +296,10 @@ class IntegrityCheckCommands extends DrushCommands {
         continue;
       }
 
-      $destValue = $this->getDestinationValue($destNode, $destField);
+      $fieldDefinition = $destNode->getFieldDefinition($destField)
+        ?? (\Drupal::service('entity_field.manager')->getBaseFieldDefinitions($destNode->getEntityTypeId())[$destField] ?? NULL);
+      $destSingleValue = $fieldDefinition?->getFieldStorageDefinition()->getCardinality() === 1;
+      $destValue = $this->getDestinationValue($destNode, $destField, $destSingleValue);
 
       // If source value is null but destination has value, it's a mismatch
       // unless it's an ignored field or expected default.
@@ -330,7 +333,7 @@ class IntegrityCheckCommands extends DrushCommands {
         $destValue = NULL;
       }
 
-      if (!$this->isEqual($sourceValue, $destValue)) {
+      if (!$this->isEqual($sourceValue, $destValue, $destSingleValue)) {
         $errors[] = sprintf(
           "Field %s mismatch. Source: %s, Dest: %s",
           $destField,
@@ -350,8 +353,10 @@ class IntegrityCheckCommands extends DrushCommands {
    *   The entity.
    * @param string $fieldName
    *   The field name.
+   * @param bool $destSingleValue
+   *   Whether the destination field has cardinality one.
    */
-  protected function getDestinationValue(ContentEntityInterface $entity, string $fieldName) {
+  protected function getDestinationValue(ContentEntityInterface $entity, string $fieldName, bool $destSingleValue) {
     $field = $entity->get($fieldName);
     if ($field->isEmpty()) {
       return NULL;
@@ -392,8 +397,7 @@ class IntegrityCheckCommands extends DrushCommands {
       }
     }
 
-    $cardinality = $entity->getFieldDefinition($fieldName)->getFieldStorageDefinition()->getCardinality();
-    if ($cardinality == 1) {
+    if ($destSingleValue) {
       if (empty($processedValues)) {
         return NULL;
       }
@@ -427,8 +431,10 @@ class IntegrityCheckCommands extends DrushCommands {
    *   The val1.
    * @param mixed $val2
    *   The val2.
+   * @param bool $destSingleValue
+   *   Whether the destination field has cardinality one.
    */
-  protected function isEqual($val1, $val2): bool {
+  protected function isEqual($val1, $val2, bool $destSingleValue = FALSE): bool {
     if (is_null($val1) && (is_null($val2) || $val2 === '' || (is_array($val2) && empty($val2)))) {
       return TRUE;
     }
@@ -443,16 +449,27 @@ class IntegrityCheckCommands extends DrushCommands {
       return TRUE;
     }
 
+    // A single-value destination can retain the first item of a source list.
+    if ($destSingleValue && is_array($val1) && count($val1) > 1 && array_is_list($val1) && $this->isEqual($val1[0], $val2, $destSingleValue)) {
+      return TRUE;
+    }
+
+    // A single destination item can represent repeated identical source items.
+    if (is_array($val1) && count($val1) > 1 && (!is_array($val2) || (count($val2) === 1 && array_is_list($val2)))) {
+      $firstValue = reset($val1);
+      foreach ($val1 as $value) {
+        $sameValue = is_array($firstValue) || is_array($value)
+          ? $firstValue === $value
+          : (string) $firstValue === (string) $value;
+        if (!$sameValue) {
+          return FALSE;
+        }
+      }
+      return $this->isEqual($firstValue, is_array($val2) ? $val2[0] : $val2, $destSingleValue);
+    }
+
     if (is_array($val1) && is_array($val2)) {
       if (count($val1) !== count($val2)) {
-        // Sort both arrays to be sure comparison is not order-dependent.
-        $s1 = $val1;
-        $s2 = $val2;
-        sort($s1);
-        sort($s2);
-        if ($s1 === $s2) {
-          return TRUE;
-        }
         return FALSE;
       }
       // Sort both arrays.
@@ -461,7 +478,7 @@ class IntegrityCheckCommands extends DrushCommands {
       sort($s1);
       sort($s2);
       foreach ($s1 as $k => $v) {
-        if (!array_key_exists($k, $s2) || !$this->isEqual($v, $s2[$k])) {
+        if (!array_key_exists($k, $s2) || !$this->isEqual($v, $s2[$k], $destSingleValue)) {
           return FALSE;
         }
       }
@@ -469,25 +486,11 @@ class IntegrityCheckCommands extends DrushCommands {
     }
 
     if (is_array($val1) || is_array($val2)) {
-      if (is_array($val1) && count($val1) === 1 && $this->isEqual(reset($val1), $val2)) {
+      if (is_array($val1) && count($val1) === 1 && $this->isEqual(reset($val1), $val2, $destSingleValue)) {
         return TRUE;
       }
-      if (is_array($val2) && count($val2) === 1 && $this->isEqual($val1, reset($val2))) {
+      if (is_array($val2) && count($val2) === 1 && $this->isEqual($val1, reset($val2), $destSingleValue)) {
         return TRUE;
-      }
-      // Special case for duplicates in source that are single in destination.
-      if (is_array($val1)) {
-        $uniqueVal1 = array_unique($val1);
-        if (count($uniqueVal1) === 1 && $this->isEqual(reset($uniqueVal1), $val2)) {
-          return TRUE;
-        }
-      }
-      // Special case for single-value destination fields that might receive the
-      // first value of a multi-value source.
-      if (is_array($val1) && !empty($val1)) {
-        if ($this->isEqual($val1[0], $val2)) {
-          return TRUE;
-        }
       }
       return FALSE;
     }
