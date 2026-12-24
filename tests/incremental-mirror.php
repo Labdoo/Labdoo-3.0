@@ -74,6 +74,10 @@ try {
     $tables[] = $name;
   }
   $tx = $db->startTransaction();
+  $addressConfig = 'field.field.node.action.field_address';
+  \Drupal::configFactory()->getEditable($addressConfig)->set('settings.field_overrides.locality.override', 'optional')->save();
+  \Drupal::service('entity_field.manager')->clearCachedFieldDefinitions();
+
   $storage = \Drupal::entityTypeManager()->getStorage('node');
   $nid = (int) $db->query('SELECT MIN(n.nid+1) FROM {node} n LEFT JOIN {node} t ON t.nid=n.nid+1 WHERE t.nid IS NULL AND n.nid>1000')->fetchField();
   $extra = (int) $db->query("SELECT MAX(nid) FROM {node} WHERE type='action'")->fetchField();
@@ -228,16 +232,19 @@ try {
   $fixture->update('location')->fields(['latitude' => '181', 'longitude' => '360'])->condition('lid', 1)->execute();
   $assert(isset($historyEngine->plan('action', ['dry_run' => TRUE])['operations']['unsupported']), 'Unknown invalid coordinates stay blocked');
   $fixture->update('location')->fields($location)->condition('lid', 1)->execute();
-  $db->update('node__field_address')->fields(['field_address_country_code' => 'ZZ'])->condition('entity_id', $nid)->execute();
   $fixture->update('location')->fields(['country' => 'ZZ'])->condition('lid', 1)->execute();
   $fixture->update('node')->fields(['title' => 'Historical address fixture'])->condition('nid', $nid)->execute();
   $plan = $historyEngine->plan('action');
+  $items = $store->listItems($plan['run_id']);
+  $assert(($items[0]['details']['legacy']['en']['action_address']['country_code'] ?? NULL) === 'ZZ', 'Invalid Action address is retained in the manifest');
   $historyEngine->apply($plan['run_id']);
   $saved = ReadOnlyEntityLoader::node($nid);
-  $assert($saved?->label() === 'Historical address fixture' && $saved->get('field_address')->country_code === 'ZZ', 'Update preserves identical historical address');
-  $fixture->update('location')->fields(['country' => 'XY'])->condition('lid', 1)->execute();
+  $assert($saved?->label() === 'Historical address fixture' && $saved->get('field_address')->isEmpty(), 'Unknown country never becomes a structured address');
+  $fixture->update('location')->fields(['country' => 'uk', 'city' => ''])->condition('lid', 1)->execute();
   $plan = $historyEngine->plan('action');
-  $rejects(fn() => $historyEngine->apply($plan['run_id']), 'field_address', 'Updates still reject a changed invalid address');
+  $historyEngine->apply($plan['run_id']);
+  $saved = ReadOnlyEntityLoader::node($nid);
+  $assert($saved && $saved->get('field_address')->country_code === 'GB' && !$saved->get('field_address')->locality, 'Historic UK code maps to GB with no invented city');
   $fixture->update('location')->fields($location)->condition('lid', 1)->execute();
   $fixture->update('node')->fields(['type' => 'laptop'])->condition('nid', $nid)->execute();
   $fixture->insert('field_data_field_status')->fields(['bundle' => 'laptop', 'field_status_value' => 'S3'] + $row)->execute();
@@ -278,16 +285,28 @@ try {
     'field_action_type_value' => 'Hub',
   ] + $row)->execute();
   $fixture->insert('location_instance')->fields(['lid' => 1, 'nid' => $stagedId, 'vid' => $stagedId])->execute();
+  $fixture->update('location')->fields(['country' => 'XX'])->condition('lid', 1)->execute();
   $stagedAdapter = new NodeSyncAdapter($fixture, $db, $reader, TRUE);
   $stageEngine = new DeltaEngine($reader, $stagedAdapter, $store, $lock, $key);
   $stagedRun = $stageEngine->plan('action')['run_id'];
+  $previous = $stagedAdapter->context('action')['action_address_predecessor'];
+  $store->updateRun($stagedRun, ['mapping_hash' => $previous]);
+  $db->update(DeltaStore::ITEM)->fields(['details' => '{}'])
+    ->condition('run_id', $stagedRun)->condition('source_id', $stagedId)->execute();
+
+  $rejects(fn() => $stageEngine->apply($stagedRun, ['stage_actions' => TRUE]), 'mapping or bundle changed', 'An inactive run cannot adopt the predecessor mapping');
+  \Drupal::state()->set(DeltaEngine::ACTION_STAGE_RUN, $stagedRun);
   $stagedResult = $stageEngine->apply($stagedRun, ['stage_actions' => TRUE]);
+  $assert($store->run($stagedRun)['mapping_hash'] === $stagedAdapter->context('action')['mapping_hash'], 'Active staging resumes with the exact recognized predecessor');
   $assert($stagedResult['phase'] === 'prepared' && $stagedResult['operations']['create']['prepared'] === 1, 'Parallel preparation has a separate manifest outcome');
   $staged = ReadOnlyEntityLoader::node($stagedId);
   $anonymous = new AnonymousUserSession();
   $assert($staged && !$staged->isPublished() && !$staged->access('view', $anonymous), 'Prepared Action is invisible to anonymous users');
   $stageItem = $store->findItem($stagedRun, $stagedId);
-  $proof = json_decode($stageItem['details'], TRUE)['prepared_action'] ?? [];
+  $stagedDetails = json_decode($stageItem['details'], TRUE);
+  $proof = $stagedDetails['prepared_action'] ?? [];
+  $assert(($stagedDetails['legacy']['en']['action_address']['country_code'] ?? NULL) === 'XX', 'An upgraded staging receipt retains a source address it could not previously store');
+
   $assert(($proof['published_in_v2'] ?? NULL) === TRUE && $proof['uuid'] === $staged?->uuid(), 'Original publication and destination identity survive preparation');
   $rejects(fn() => $stageEngine->apply($stagedRun), 'staging run holds', 'A normal apply cannot publish the preparing inventory');
   $assert($stageEngine->apply($stagedRun, ['stage_actions' => TRUE])['processed_this_call'] === 0, 'Parallel preparation resumes without duplicate writes');
@@ -302,6 +321,7 @@ try {
   $tx->rollBack();
   unset($tx);
   \Drupal::configFactory()->reset($locationConfig);
+  \Drupal::configFactory()->reset($addressConfig);
   \Drupal::service('entity_field.manager')->clearCachedFieldDefinitions();
   $assert(!ReadOnlyEntityLoader::node($nid) && ReadOnlyEntityLoader::node($extra), 'Rollback restores the clone');
   echo json_encode(['passed' => count($passed), 'cases' => $passed], JSON_THROW_ON_ERROR) . PHP_EOL;

@@ -362,11 +362,26 @@ final class DeltaEngine {
     }
     $name = $this->acquire($run['source_type']);
     try {
-      $this->compatible($run, $this->adapter->context($run['source_type']), $run['source_type']);
+      $context = $this->adapter->context($run['source_type']);
+      $upgradeAddress = $options['stage_actions'] && $run['source_type'] === 'action'
+        && \Drupal::state()->get(self::ACTION_STAGE_RUN) === $runId
+        && ($context['action_address_predecessor'] ?? NULL) === $run['mapping_hash'];
+      $this->compatible($upgradeAddress ? array_replace($run, ['mapping_hash' => $context['mapping_hash']]) : $run, $context, $run['source_type']);
       if (!in_array($run['phase'], ['planned', 'applying', 'review', 'complete', 'prepared'], TRUE)) {
         throw new \RuntimeException('Finish the complete inventory before applying; partial scans cannot establish deletions.');
       }
       $this->checkActionStaging($run, $options);
+      if ($upgradeAddress) {
+        $metadata = json_decode($run['metadata'], TRUE, 512, JSON_THROW_ON_ERROR);
+        $metadata['previous_action_address_mapping'] = $run['mapping_hash'];
+        $changed = [
+          'mapping_hash' => $context['mapping_hash'],
+          'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR),
+        ];
+        $this->store->updateRun($runId, $changed);
+        $run = array_replace($run, $changed);
+      }
+
       if ($options['missing_source'] === 'unpublish' && !$options['confirm_mass_unpublish']) {
         $counts = $this->store->summary($runId)['operations'];
         $deletedCounts = $counts['deleted'] ?? [];
@@ -586,6 +601,7 @@ final class DeltaEngine {
     try {
       $result = $this->adapter->apply($type, $id, $item['destination_id'] ? (int) $item['destination_id'] : NULL, $operation, [
         'legacy' => $details['legacy'] ?? [],
+        'refresh_action_address' => $options['stage_actions'] && !empty(json_decode($run['metadata'], TRUE)['previous_action_address_mapping']),
         'source_hash' => $item['source_hash'], 'destination_hash' => $item['destination_hash'], 'mapping_hash' => $run['mapping_hash'], 'source_wins' => $options['source_wins'], 'source_languages' => $details['source_languages_before'] ?? [], 'staged_dependencies' => $op === 'create_staged' ? ($details['dependencies'] ?? NULL) : NULL, 'stage_new_dependencies' => $op === 'create_staged',
       ]);
       $sourcePublished = $GLOBALS['labdoo_action_stage']['published'] ?? NULL;
@@ -644,6 +660,7 @@ final class DeltaEngine {
         throw new \RuntimeException('Staged Action differs from V2 beyond its temporary publication state.');
       }
       $this->store->itemStatus($item, 'prepared', [
+        'legacy' => $comparison['legacy'],
         'prepared_action' => [
           'published_in_v2' => $sourcePublished,
           'uuid' => $result['destination_uuid'],

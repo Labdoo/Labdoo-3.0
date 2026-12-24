@@ -43,5 +43,7 @@ settings:
       override: hidden
     administrativeArea:
       override: hidden
+    locality:
+      override: optional
   fields: {  }
 field_type: address

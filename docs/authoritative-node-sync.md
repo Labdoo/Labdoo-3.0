@@ -47,7 +47,7 @@ drush labdoo-delta:apply RUN_ID --mirror --stage-actions --max-items=500
 drush labdoo-delta:status RUN_ID
 ```
 
-Preparation creates each Action unpublished under its exact V2 NID. It verifies the mapped fields after each save and records the intended V2 publication, destination UUID and fingerprint against that item. An ordinary Action apply cannot take over a preparing run. Existing published Actions remain available. No existing Actions are removed during preparation.
+Preparation creates each Action unpublished under its exact V2 NID. It verifies the mapped fields after each save and records the intended V2 publication, destination UUID and fingerprint against that item. An ordinary Action apply cannot take over a preparing run. Historic UK country codes are represented as GB. Blank cities stay blank. When the source has no recognized country, the original address components are retained in the manifest and the structured address remains empty. Existing published Actions remain available. No existing Actions are removed during preparation.
 
 A `prepared` manifest is ready for cutover review. Compare the prepared nodes again against a consistent V2 snapshot, resolve any drift and review the release and rollback sequence before changing publication. The staging command does not release prepared Actions or remove regenerated ones.
 

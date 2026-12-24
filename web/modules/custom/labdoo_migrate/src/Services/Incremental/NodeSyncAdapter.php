@@ -168,11 +168,18 @@ final class NodeSyncAdapter {
         ];
       }
     }
-    return $this->contexts[$type] = [
+    $context = [
       'bundle' => $mapping['destination_types'][0],
       'mirror' => $this->mirror,
       'mapping_hash' => hash('sha256', json_encode($semantics, JSON_THROW_ON_ERROR)),
     ];
+    // Only the known predecessor can be resumed under the address policy.
+    if ($this->mirror && $type === 'action' && ($semantics['destination_fields']['field_address']['settings']['field_overrides']['locality']['override'] ?? NULL) === 'optional') {
+      $semantics['code']['NodeSyncAdapter.php'] = '683a23f839f58f98651a160a1457c3a03670d6f7d33604e0acc7980f8ae5ffaf';
+      unset($semantics['destination_fields']['field_address']['settings']['field_overrides']['locality']);
+      $context['action_address_predecessor'] = hash('sha256', json_encode($semantics, JSON_THROW_ON_ERROR));
+    }
+    return $this->contexts[$type] = $context;
   }
 
   /**
@@ -1126,6 +1133,21 @@ final class NodeSyncAdapter {
           }
         }
       }
+      if ($historicalAction && !empty($out[$lang]['field_address'][0])) {
+        $raw = $out[$lang]['field_address'][0];
+        $country = $raw['country_code'] ?? '';
+        if ($country === 'UK') {
+          $out[$lang]['field_address'][0]['country_code'] = 'GB';
+          $legacy[$lang]['action_address'] = $raw;
+        }
+        elseif (!isset(\Drupal::service('country_manager')->getList()[$country])
+          && array_filter($raw, static fn($value) => $value !== '' && $value !== NULL)) {
+          // A structured address requires a real country. Preserve the source
+          // components in migration metadata when that cannot be represented.
+          $legacy[$lang]['action_address'] = $raw;
+          $out[$lang]['field_address'] = [];
+        }
+      }
       if ($this->mirror && $type === 'laptop'
         && ($out[$lang]['field_dootronic_status'][0]['value'] ?? NULL) === 'S3'
         && empty($out[$lang]['field_edoovillage_destination'][0]['target_id'])) {
@@ -1446,8 +1468,24 @@ final class NodeSyncAdapter {
       else {
         [$values, $unsupported, $legacy] = $this->projection($type, $sourceId, $node);
       }
-      if ($this->mirror && $type === 'action' && $legacy !== ($expected['legacy'] ?? [])) {
-        throw new \RuntimeException('Historical Action evidence changed since planning.');
+      if ($this->mirror && $type === 'action') {
+        $plannedLegacy = $expected['legacy'] ?? [];
+        $verifiedLegacy = $legacy;
+        if (!empty($expected['refresh_action_address'])) {
+          // Older receipts carry all evidence except the new address mapping.
+          foreach ($verifiedLegacy as $lang => $evidence) {
+            unset($evidence['action_address']);
+            if ($evidence) {
+              $verifiedLegacy[$lang] = $evidence;
+            }
+            else {
+              unset($verifiedLegacy[$lang]);
+            }
+          }
+        }
+        if ($verifiedLegacy !== $plannedLegacy) {
+          throw new \RuntimeException('Historical Action evidence changed since planning.');
+        }
       }
       foreach (array_keys($node->getTranslationLanguages()) as $lang) {
         if (!isset($values[$lang])) {
