@@ -594,7 +594,7 @@
               {
                 "type": "INNER",
                 "table": "node",
-                "condition": "node.nid = location_instance.nid"
+                "condition": "node.nid = location_instance.nid AND node.vid = location_instance.vid"
               }
             ]
           }
