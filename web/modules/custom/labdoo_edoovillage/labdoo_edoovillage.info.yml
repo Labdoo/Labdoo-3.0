@@ -4,6 +4,7 @@ description: 'An edoovillage is a location (most typically a school or an educat
 package: 'Labdoo'
 core_version_requirement: ^10 || ^11
 dependencies:
+  - address:address
   - drupal:labdoo_common
   - drupal:labdoo_gallery
   - drupal:labdoo_map

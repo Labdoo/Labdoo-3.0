@@ -1,4 +1,8 @@
 services:
+  labdoo_edoovillage.address_format.ghana:
+    class: Drupal\labdoo_edoovillage\EventSubscriber\GhanaAddressFormatSubscriber
+    tags:
+      - { name: event_subscriber }
   labdoo_edoovillage.export.csv:
     class: Drupal\labdoo_edoovillage\Service\Export\CsvExport
     arguments: ['@labdoo_common.repository.view']
