@@ -222,6 +222,17 @@ try {
   $fixture->update('location')->fields(['latitude' => '181', 'longitude' => '360'])->condition('lid', 1)->execute();
   $assert(isset($historyEngine->plan('action', ['dry_run' => TRUE])['operations']['unsupported']), 'Unknown invalid coordinates stay blocked');
   $fixture->update('location')->fields($location)->condition('lid', 1)->execute();
+  $db->update('node__field_address')->fields(['field_address_country_code' => 'ZZ'])->condition('entity_id', $nid)->execute();
+  $fixture->update('location')->fields(['country' => 'ZZ'])->condition('lid', 1)->execute();
+  $fixture->update('node')->fields(['title' => 'Historical address fixture'])->condition('nid', $nid)->execute();
+  $plan = $historyEngine->plan('action');
+  $historyEngine->apply($plan['run_id']);
+  $saved = ReadOnlyEntityLoader::node($nid);
+  $assert($saved?->label() === 'Historical address fixture' && $saved->get('field_address')->country_code === 'ZZ', 'Update preserves identical historical address');
+  $fixture->update('location')->fields(['country' => 'XY'])->condition('lid', 1)->execute();
+  $plan = $historyEngine->plan('action');
+  $rejects(fn() => $historyEngine->apply($plan['run_id']), 'field_address', 'Updates still reject a changed invalid address');
+  $fixture->update('location')->fields($location)->condition('lid', 1)->execute();
   $fixture->update('node')->fields(['type' => 'laptop'])->condition('nid', $nid)->execute();
   $fixture->insert('field_data_field_status')->fields(['bundle' => 'laptop', 'field_status_value' => 'S3'] + $row)->execute();
   $assert(isset($audit->review('action', 1)['blocked']), 'Empty source never authorizes cleanup');

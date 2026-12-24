@@ -1475,6 +1475,9 @@ final class NodeSyncAdapter {
             continue;
           }
           $old = $translation->get($field)->getValue();
+          if ($this->mirror && $field === 'field_address' && $this->equivalent($old, $value)) {
+            continue;
+          }
           foreach ($value as $delta => &$item) {
             if (isset($item['@source_file'])) {
               $item = (new ManagedFileIdentity($this->destination))->materialize($item);
@@ -1490,9 +1493,21 @@ final class NodeSyncAdapter {
       $violations = $node->validate();
       $paths = [];
       $deferredFields = array_column(array_filter($staged, static fn($dependency) => $dependency['kind'] === 'node'), 'field');
+      $existingAddressViolations = [];
       foreach ($violations as $violation) {
         $path = $violation->getPropertyPath();
         $constraint = $violation->getConstraint();
+        if ($this->mirror && $originalForTracking && str_starts_with($path, 'field_address.')
+          && $originalForTracking->get('field_address')->getValue() === $node->get('field_address')->getValue()) {
+          if (!$existingAddressViolations) {
+            foreach ($originalForTracking->validate() as $existingViolation) {
+              $existingAddressViolations[$existingViolation->getPropertyPath()][] = (string) $existingViolation->getMessage();
+            }
+          }
+          if (in_array((string) $violation->getMessage(), $existingAddressViolations[$path] ?? [], TRUE)) {
+            continue;
+          }
+        }
         if ($staged && $node->isNew() && !$node->isPublished() && $node->bundle() === 'dootronic' && $path === 'field_edoovillage_destination' && in_array($path, $deferredFields, TRUE) && $constraint instanceof DootronicS3RequiresEdoovillageConstraint) {
           continue;
         }
