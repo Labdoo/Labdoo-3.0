@@ -382,7 +382,13 @@ function labdoo_dootrip_entity_presave(EntityInterface $entity) {
 
   /** @var \Drupal\labdoo_dootrip\Service\Compute\DootripComputeInterface $dootripCompute */
   $dootripCompute = \Drupal::service('labdoo_dootrip.compute');
-  $dootripCompute->setDootripTitle($entity);
+  // An explicit incremental import supplies the established V2 trip ID.
+  $importingSourceTrip = !empty($GLOBALS['labdoo_incremental_lock_owner'])
+    && \Drupal::state()->get('labdoo_migrate_is_running', FALSE)
+    && !empty($entity->original_entity_id);
+  if (!$importingSourceTrip) {
+    $dootripCompute->setDootripTitle($entity);
+  }
 
   $laptopsChanged = labdoo_dootrip_has_any_field_changed($entity, ['field_laptops']);
   $locationsChanged = labdoo_dootrip_has_any_field_changed($entity, [
