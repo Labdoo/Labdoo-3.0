@@ -57,6 +57,10 @@ final class NodeSyncAdapter {
    */
   private array $missingSourceReferences = ['node' => [], 'user' => []];
   /**
+   * Observed source node types for mapped references in this batch.
+   */
+  private array $sourceNodeTypes = [];
+  /**
    * Whether the current batch's reference identities were loaded.
    */
   private bool $referencesPrimed = FALSE;
@@ -109,6 +113,7 @@ final class NodeSyncAdapter {
     $this->references = ['node' => [], 'user' => []];
     $this->verifiedSchools = [];
     $this->missingSourceReferences = ['node' => [], 'user' => []];
+    $this->sourceNodeTypes = [];
     $this->referencesPrimed = FALSE;
     $this->snapshot = [];
     $this->snapshotType = '';
@@ -978,6 +983,17 @@ final class NodeSyncAdapter {
               }
             }
 
+            if ($historicalAction && $targetType === 'node') {
+              $expectedType = ['field_hub_action' => 'hub', 'field_edoovillage_action' => 'edoovillage'][$name] ?? NULL;
+              $actualType = $this->sourceNodeTypes[$value] ?? NULL;
+              if ($expectedType && $actualType && $actualType !== $expectedType) {
+                $legacy[$lang]['invalid_reference_types'][$name][] = [
+                  'source_id' => (int) $value,
+                  'type' => $actualType,
+                ];
+                continue;
+              }
+            }
             if ($historicalAction && isset($this->missingSourceReferences[$targetType][$value])) {
               $legacy[$lang]['missing_references'][$name][] = (int) $value;
               if ($name === 'uid') {
@@ -1250,6 +1266,7 @@ final class NodeSyncAdapter {
     }
     if ($this->mirror && $targetType === 'node') {
       $this->missingSourceReferences['node'] += array_diff_key(array_fill_keys($sourceIds, TRUE), $nodes);
+      $this->sourceNodeTypes += array_column($nodes, 'type', 'nid');
     }
     if (!$canonical) {
       return;
@@ -1378,6 +1395,7 @@ final class NodeSyncAdapter {
     $this->references = ['node' => [], 'user' => []];
     $this->verifiedSchools = [];
     $this->missingSourceReferences = ['node' => [], 'user' => []];
+    $this->sourceNodeTypes = [];
     $this->referencesPrimed = FALSE;
     $this->comparisonNodes = [];
     if ($operation === 'unpublish') {

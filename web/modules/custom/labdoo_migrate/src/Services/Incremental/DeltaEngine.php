@@ -26,6 +26,7 @@ final class DeltaEngine {
       'confirm_mass_unpublish' => FALSE,
       'stage_new_dependencies' => FALSE,
       'retry_dependencies' => FALSE,
+      'only_staged' => FALSE,
     ];
     if ($options['batch_size'] < 1 || $options['batch_size'] > 500 || $options['max_items'] < 0 || !in_array($options['missing_source'], [
       'report',
@@ -340,7 +341,7 @@ final class DeltaEngine {
           throw new \RuntimeException('Incremental lock lease lost.');
         }
         $limit = $options['max_items'] ? min($options['batch_size'], $options['max_items'] - $processed) : $options['batch_size'];
-        $items = $this->store->items($runId, $limit, $options['source_wins'], $options['retry_errors'], $options['missing_source'] === 'unpublish', $after, $options['retry_dependencies']);
+        $items = $this->store->items($runId, $limit, $options['source_wins'], $options['retry_errors'], $options['missing_source'] === 'unpublish', $after, $options['retry_dependencies'], $options['only_staged']);
         if (!$items) {
           break;
         }

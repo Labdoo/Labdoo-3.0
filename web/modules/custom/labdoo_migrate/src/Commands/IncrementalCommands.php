@@ -218,6 +218,7 @@ final class IncrementalCommands extends DrushCommands {
    * @option source-wins Explicitly adopt first-run differences; never bypass identity or two-sided conflicts.
    * @option missing-source report (default) or explicitly unpublish; never hard-deletes.
    * @option confirm-mass-unpublish Explicitly allow verified mass deletions or an empty source.
+   * @option only-staged Apply only explicitly staged new owners.
    * @option retry-dependencies Finish explicitly staged nodes after dependencies are migrated; never imports galleries automatically.
    * @option retry-errors Retry failed items after correcting their cause; stale plans still fail.
    * @usage labdoo-delta:apply MANIFEST_ID --max-items=100
@@ -233,6 +234,7 @@ final class IncrementalCommands extends DrushCommands {
       'retry-errors' => FALSE,
       'confirm-mass-unpublish' => FALSE,
       'retry-dependencies' => FALSE,
+      'only-staged' => FALSE,
     ],
   ): void {
     $settings = $this->options($options) + [
@@ -240,6 +242,7 @@ final class IncrementalCommands extends DrushCommands {
       'missing_source' => $options['missing-source'],
       'retry_errors' => (bool) $options['retry-errors'],
       'confirm_mass_unpublish' => (bool) $options['confirm-mass-unpublish'],
+      'only_staged' => (bool) ($options['only-staged'] ?? FALSE),
       'retry_dependencies' => (bool) ($options['retry-dependencies'] ?? FALSE),
     ];
     $this->emit($this->engine($settings['mirror'])->apply($run, $settings));

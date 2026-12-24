@@ -174,8 +174,11 @@ final class DeltaStore {
   /**
    * Loads an ordered, bounded batch eligible for the requested retry policy.
    */
-  public function items(string $runId, int $limit, bool $sourceWins = FALSE, bool $retryErrors = FALSE, bool $unpublish = FALSE, int $after = 0, bool $retryDependencies = FALSE): array {
+  public function items(string $runId, int $limit, bool $sourceWins = FALSE, bool $retryErrors = FALSE, bool $unpublish = FALSE, int $after = 0, bool $retryDependencies = FALSE, bool $onlyStaged = FALSE): array {
     $query = $this->database->select(self::ITEM, 'i')->fields('i')->condition('run_id', $runId)->condition('source_id', $after, '>');
+    if ($onlyStaged) {
+      $query->condition('operation', 'create_staged');
+    }
     $eligible = $query->orConditionGroup()->condition('status', 'pending');
     if ($sourceWins) {
       $eligible->condition($query->andConditionGroup()->condition('status', 'blocked')->condition('operation', [

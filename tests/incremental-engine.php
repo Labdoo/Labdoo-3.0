@@ -103,7 +103,7 @@ $case('manifest listing keeps array rows, pagination, filters and decoded detail
     'source_identity' => hash('sha256', 'source'),
   ]);
   $store->plannedBatch($run, [
-    ['source_id' => 3, 'operation' => 'deleted'],
+    ['source_id' => 3, 'operation' => 'create_staged'],
     ['source_id' => 1, 'operation' => 'create', 'details' => ['marker' => 'first']],
     ['source_id' => 2, 'operation' => 'create'],
   ], ['phase' => 'ready']);
@@ -113,6 +113,8 @@ $case('manifest listing keeps array rows, pagination, filters and decoded detail
   $assert($rows[0]['details'] === ['marker' => 'first'], 'Manifest details were not decoded.');
   $page = $store->listItems($run['run_id'], 1, 1);
   $assert(count($page) === 1 && (int) $page[0]['source_id'] === 2, 'Manifest pagination changed.');
+  $picked = $store->items($run['run_id'], 100, FALSE, TRUE, FALSE, 0, FALSE, TRUE);
+  $assert(array_map('intval', array_column($picked, 'source_id')) === [3], 'Staged selection included another operation.');
   $errors = $store->listItems($run['run_id'], 0, 100, 'create', 'error');
   $assert(count($errors) === 1 && (int) $errors[0]['source_id'] === 2, 'Manifest filters changed.');
   foreach ([[-1, 1], [0, 0], [0, 501]] as [$after, $limit]) {

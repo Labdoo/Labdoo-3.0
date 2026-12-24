@@ -12,9 +12,9 @@ test('authoritative V2 sync preserves Action NIDs and prunes only reviewed extra
   const start = stdout.search(/\{\s*"passed":/);
   expect(start, 'The isolated mirror must return a completed report').toBeGreaterThanOrEqual(0);
   const report = JSON.parse(stdout.slice(start));
-  expect(report.passed).toBe(41);
-  expect(report.cases).toHaveLength(41);
-  expect(new Set(report.cases).size).toBe(41);
+  expect(report.passed).toBe(42);
+  expect(report.cases).toHaveLength(42);
+  expect(new Set(report.cases).size).toBe(42);
   expect(report.cases).toEqual(expect.arrayContaining([
     'Imported Action retains its exact V2 NID',
     'Tracked alternate Action NIDs are blocked',

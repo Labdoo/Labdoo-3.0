@@ -200,6 +200,11 @@ try {
   $fixture->update('location')->fields(['latitude' => '180', 'longitude' => '360'])->condition('lid', 1)->execute();
   $fixture->insert('node')->fields(['nid' => $oldHub, 'type' => 'hub'] + $root)->execute();
   $assert(isset($historyEngine->plan('action', ['dry_run' => TRUE])['operations']['unsupported']), 'Existing unmigrated Action references stay blocked');
+  $fixture->update('node')->fields(['type' => 'laptop'])->condition('nid', $oldHub)->execute();
+  $wrong = $historyEngine->plan('action');
+  $items = $store->listItems($wrong['run_id']);
+  $invalid = $items[0]['details']['legacy']['en']['invalid_reference_types']['field_hub_action'][0] ?? [];
+  $assert($invalid === ['source_id' => $oldHub, 'type' => 'laptop'], 'Wrong source bundle is recorded without a false Action link');
   $fixture->delete('node')->condition('nid', $oldHub)->execute();
   $history = $historyEngine->plan('action');
   $items = $store->listItems($history['run_id']);
