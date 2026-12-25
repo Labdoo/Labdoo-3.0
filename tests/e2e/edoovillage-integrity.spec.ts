@@ -14,24 +14,32 @@ async function follow(page: any, label: string) {
 }
 test('school numbering and next/previous update immediately after cloning @responsive', async ({ page }, info) => {
   await page.context().addCookies([{ name: 'cookie-agreed', value: '0', url: 'http://127.0.0.1:18381' }]);
-  // Warm the old neighbor block before creating the replacement for the gap.
-  await goto(page, '/en/node/253363', info);
+  const before = await run('before');
+  const expected = Math.max(before.maximum + 1, before.minimum);
+  const last = `/en/node/${before.last_nid}`;
+  // Warm both ends of the circular navigation before appending the clone.
+  await goto(page, last, info);
+  const lastUrl = page.url();
+  await follow(page, 'Next edoovillage');
+  await expect(page).not.toHaveURL(lastUrl);
+  const firstUrl = page.url();
+
   const fixture = await run('create');
   try {
-    expect(fixture.number).toBe(3175);
+    expect(fixture.number).toBe(expected);
     expect(fixture.title_length).toBeLessThanOrEqual(255);
-    await goto(page, '/en/node/253363', info);
+    await goto(page, last, info);
     await follow(page, 'Next edoovillage');
-    await expect(page.locator('h1').first()).toContainText('Edoovillage #3175 - Germany, Bonn:');
+    await expect(page.locator('h1').first()).toContainText(`Edoovillage #${expected} - Germany, Bonn:`);
     await follow(page, 'Next edoovillage');
-    await expect(page.locator('h1').first()).toContainText('Edoovillage #3176');
+    await expect(page).toHaveURL(firstUrl);
     await follow(page, 'Previous edoovillage');
-    await expect(page.locator('h1').first()).toContainText('Edoovillage #3175');
+    await expect(page.locator('h1').first()).toContainText(`Edoovillage #${expected} - Germany, Bonn:`);
   }
   finally {
     await run('cleanup');
   }
-  await goto(page, '/en/node/253363', info);
+  await goto(page, last, info);
   await follow(page, 'Next edoovillage');
-  await expect(page.locator('h1').first()).toContainText('Edoovillage #3176');
+  await expect(page).toHaveURL(firstUrl);
 });
